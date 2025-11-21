@@ -1,0 +1,8 @@
+{
+  "name": "Mindful Nutrition",
+  "description": "A holistic nutrition and wellness app powered by Gemini AI, featuring calorie tracking, daily affirmations, and an intelligent AI assistant.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

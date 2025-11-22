@@ -35,7 +35,8 @@ export enum AppMode {
   ROADMAP = 'ROADMAP',
   LOG_MEAL = 'LOG_MEAL',
   FOOD = 'FOOD',
-  PROGRESS = 'PROGRESS'
+  PROGRESS = 'PROGRESS',
+  RECIPE_ASSISTANT = 'RECIPE_ASSISTANT'
 }
 
 export interface ChatMessage {
@@ -43,6 +44,34 @@ export interface ChatMessage {
   text: string;
   isThinking?: boolean;
   groundingUrls?: string[];
+}
+
+// --- Recipe Assistant ---
+
+export interface RecipeSubstitution {
+  original: string;
+  replacement: string;
+  description: string; // Greek explanation
+  caloriesDelta: number; // negative for reduction
+}
+
+export interface RecipeSuggestion {
+  id: string;
+  title: string;
+  description: string;
+  ingredients: string[];
+  steps: string[];
+  prepTime: number; // minutes
+  difficulty: 'easy' | 'medium' | 'hard';
+  caloriesPerServing: number;
+  servings: number;
+  macrosPerServing: {
+    protein: number;
+    carbs: number;
+    fat: number;
+  };
+  substitutions: RecipeSubstitution[];
+  equipment: string[];
 }
 
 // --- Meal Logging ---

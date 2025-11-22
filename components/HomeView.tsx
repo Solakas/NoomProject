@@ -1,11 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+
+import React, { useState, useEffect } from 'react';
 import { NutritionData, Affirmation, Lesson as HomeLesson } from '../types';
 import { Lesson as ContentLesson, Step } from '../content/lessons/types';
 import { COURSE_MICRONUTRIENTS_HYDRATION, COURSE_ENERGY_BASICS, ERA1_FOUNDATIONS_COURSES } from '../content/lessons/era1-foundations';
 import { COLOR_MAP, BREAKFAST_IDEA } from '../constants';
 import { GeminiService } from '../services/gemini';
 import { AudioUtils } from '../services/audio';
-import { Loader2, Play, Volume2, X, ChevronRight, CheckCircle2, AlertCircle, ArrowRight, Map as MapIcon, Plus } from 'lucide-react';
+import { Loader2, Play, Volume2, X, ChevronRight, CheckCircle2, AlertCircle, ArrowRight, Map as MapIcon, Plus, ChefHat } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface HomeViewProps {
@@ -14,10 +15,11 @@ interface HomeViewProps {
   lesson: HomeLesson;
   onOpenRoadmap: () => void;
   onLogMeal: () => void;
+  onOpenRecipeAssistant: () => void;
   targetLessonId: string | null;
 }
 
-export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, onOpenRoadmap, onLogMeal, targetLessonId }) => {
+export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, onOpenRoadmap, onLogMeal, onOpenRecipeAssistant, targetLessonId }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   
   // Lesson Player State
@@ -145,8 +147,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
       case 'info':
         return (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className="flex items-center justify-center p-8 bg-blue-50 dark:bg-blue-900/20 rounded-3xl mb-6">
-               <div className="bg-white dark:bg-blue-900 p-4 rounded-full shadow-sm text-blue-500">
+            <div className="flex items-center justify-center p-8 bg-blue-50 dark:bg-blue-900/20 rounded-3xl mb-6 shadow-inner">
+               <div className="bg-white dark:bg-blue-900 p-4 rounded-full shadow-lg text-blue-500 animate-in zoom-in duration-500">
                   <CheckCircle2 className="size-12" />
                </div>
             </div>
@@ -154,7 +156,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
             <p className="text-lg text-slate-600 dark:text-slate-300 leading-relaxed">{step.body}</p>
             <button 
               onClick={handleNextStep}
-              className="w-full py-4 bg-peach text-slate-900 font-bold rounded-2xl mt-8 hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+              className="w-full py-4 bg-peach text-slate-900 font-bold rounded-2xl mt-8 hover:opacity-90 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-lg shadow-peach/20"
             >
               Next Step <ArrowRight className="size-5" />
             </button>
@@ -179,7 +181,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
                      }
                    }}
                    disabled={quizStatus === 'correct'}
-                   className={`w-full p-5 text-left rounded-xl border-2 transition-all flex items-center justify-between
+                   className={`w-full p-5 text-left rounded-xl border-2 transition-all flex items-center justify-between active:scale-[0.99]
                      ${selectedOption === opt.id 
                         ? (quizStatus === 'correct' ? 'border-green-500 bg-green-50 dark:bg-green-900/20' : quizStatus === 'error' ? 'border-red-300 bg-red-50 dark:bg-red-900/20' : 'border-peach bg-orange-50 dark:bg-orange-900/10')
                         : 'border-transparent bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -187,8 +189,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
                    `}
                  >
                    <span className={`font-medium ${selectedOption === opt.id ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400'}`}>{opt.label}</span>
-                   {selectedOption === opt.id && quizStatus === 'correct' && <CheckCircle2 className="text-green-500 size-5" />}
-                   {selectedOption === opt.id && quizStatus === 'error' && <AlertCircle className="text-red-500 size-5" />}
+                   {selectedOption === opt.id && quizStatus === 'correct' && <CheckCircle2 className="text-green-500 size-5 animate-in zoom-in" />}
+                   {selectedOption === opt.id && quizStatus === 'error' && <AlertCircle className="text-red-500 size-5 animate-in zoom-in" />}
                  </button>
                ))}
              </div>
@@ -197,7 +199,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
                 {quizStatus === 'correct' ? (
                    <button 
                     onClick={handleNextStep}
-                    className="w-full py-4 bg-green-500 text-white font-bold rounded-2xl shadow-lg shadow-green-500/20 hover:bg-green-600 transition-colors flex items-center justify-center gap-2"
+                    className="w-full py-4 bg-green-500 text-white font-bold rounded-2xl shadow-lg shadow-green-500/20 hover:bg-green-600 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2"
                    >
                     Continue <ArrowRight className="size-5" />
                    </button>
@@ -205,7 +207,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
                    <button 
                     onClick={() => selectedOption && handleQuizCheck(step.correctOptionId)}
                     disabled={!selectedOption}
-                    className="w-full py-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-2xl disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    className="w-full py-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-2xl disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.02] active:scale-[0.98]"
                    >
                     Check Answer
                    </button>
@@ -223,13 +225,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
               value={reflectionText}
               onChange={(e) => setReflectionText(e.target.value)}
               placeholder={step.placeholder}
-              className="w-full h-40 p-4 rounded-2xl bg-slate-100 dark:bg-slate-800 border-2 border-transparent focus:border-peach focus:ring-0 resize-none outline-none transition-all text-slate-900 dark:text-slate-100"
+              className="w-full h-40 p-4 rounded-2xl bg-slate-100 dark:bg-slate-800 border-2 border-transparent focus:border-peach focus:ring-0 resize-none outline-none transition-all text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
             />
 
             <button 
               onClick={handleNextStep}
               disabled={!reflectionText.trim()}
-              className="w-full py-4 bg-peach text-slate-900 font-bold rounded-2xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+              className="w-full py-4 bg-peach text-slate-900 font-bold rounded-2xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-peach/20"
             >
               Complete Reflection <ArrowRight className="size-5" />
             </button>
@@ -256,7 +258,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
   return (
     <div className="flex flex-col gap-6 p-4">
       {/* Calorie Card */}
-      <section className="flex flex-col items-stretch justify-start rounded-2xl bg-white dark:bg-slate-900 shadow-sm border border-slate-100 dark:border-slate-800 p-5">
+      <section className="flex flex-col items-stretch justify-start rounded-3xl bg-white dark:bg-slate-900 shadow-sm hover:shadow-md transition-shadow border border-slate-100 dark:border-slate-800 p-5 group">
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Θερμίδες ημέρας</p>
@@ -266,7 +268,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
             <p className="text-base font-medium text-slate-700 dark:text-slate-300">απομένουν</p>
           </div>
           
-          <div className="relative size-24 flex items-center justify-center">
+          <div className="relative size-24 flex items-center justify-center transition-transform group-hover:scale-105 duration-500">
             <svg className="transform -rotate-90 size-full">
               <circle className="text-slate-100 dark:text-slate-800" strokeWidth="6" stroke="currentColor" fill="transparent" r={radius} cx="50%" cy="50%" />
               <circle 
@@ -295,20 +297,40 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
            </div>
            <button 
              onClick={onLogMeal}
-             className="w-full py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-sm hover:opacity-90 flex items-center justify-center gap-2 transition-all"
+             className="w-full py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-sm hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-lg shadow-slate-900/10 dark:shadow-white/10"
            >
               <Plus className="size-4" /> Καταχώριση γεύματος
            </button>
         </div>
       </section>
 
+      {/* Recipe Assistant Card (NEW) */}
+      <section className="rounded-3xl bg-orange-50 dark:bg-orange-900/20 border border-orange-100 dark:border-orange-900/30 p-6 relative overflow-hidden group hover:shadow-md transition-all duration-300 cursor-pointer" onClick={onOpenRecipeAssistant}>
+          <div className="relative z-10 flex items-center justify-between">
+              <div className="max-w-[70%]">
+                  <h3 className="font-bold text-lg text-slate-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-300 transition-colors">Δεν ξέρεις τι να μαγειρέψεις;</h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 leading-snug">
+                      Βρες ιδέες με τα υλικά που έχεις στο σπίτι.
+                  </p>
+                  <div 
+                    className="mt-4 inline-flex px-4 py-2 bg-orange-500 text-white text-sm font-bold rounded-xl shadow-md shadow-orange-500/20 group-hover:bg-orange-600 group-hover:scale-105 transition-all"
+                  >
+                      Βοηθός Μαγειρικής
+                  </div>
+              </div>
+              <div className="p-4 bg-white dark:bg-orange-900 rounded-full shadow-sm group-hover:rotate-12 transition-transform duration-500">
+                  <ChefHat className="size-8 text-orange-500" />
+              </div>
+          </div>
+      </section>
+
       {/* Macros */}
       <section>
         <div className="flex items-center justify-between px-1 pb-3">
           <h3 className="text-lg font-bold leading-tight tracking-tight text-slate-900 dark:text-white">Μακροθρεπτικά</h3>
-          <button className="flex items-center gap-1 text-sm font-semibold text-peach-dark hover:text-peach-DEFAULT transition-colors">
+          <button className="flex items-center gap-1 text-sm font-semibold text-peach-dark hover:text-peach-DEFAULT transition-colors group">
             <span>Περισσότερα</span>
-            <ChevronRight className="size-4" />
+            <ChevronRight className="size-4 group-hover:translate-x-0.5 transition-transform" />
           </button>
         </div>
         <div className="grid grid-cols-4 gap-3">
@@ -316,12 +338,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
              const pct = Math.min((macro.current / macro.target) * 100, 100);
              const styles = COLOR_MAP[macro.color] || COLOR_MAP.teal;
              return (
-              <div key={macro.name} className="flex flex-col gap-2 rounded-2xl p-3 border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 text-center shadow-sm">
+              <div key={macro.name} className="flex flex-col gap-2 rounded-2xl p-3 border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 text-center shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300">
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{macro.name}</p>
                 <p className="text-sm font-bold leading-tight text-slate-900 dark:text-slate-100">{Math.round(macro.current)}/{macro.target}g</p>
                 <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                   <div 
-                    className={`h-full rounded-full ${styles.bar}`} 
+                    className={`h-full rounded-full ${styles.bar} transition-all duration-1000`} 
                     style={{ width: `${pct}%` }}
                   ></div>
                 </div>
@@ -332,7 +354,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
       </section>
 
       {/* Affirmation */}
-      <section className="relative flex items-center gap-4 rounded-2xl bg-purple-light/30 dark:bg-purple-900/20 p-5 border border-purple-100 dark:border-purple-900/30">
+      <section className="relative flex items-center gap-4 rounded-2xl bg-purple-light/30 dark:bg-purple-900/20 p-5 border border-purple-100 dark:border-purple-900/30 hover:bg-purple-light/50 transition-colors">
          <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white dark:bg-slate-800 text-purple-600 shadow-sm">
             <Volume2 className="size-6" />
          </div>
@@ -343,21 +365,21 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
          <button 
             onClick={handlePlayAffirmation}
             disabled={isPlaying}
-            className="absolute top-4 right-4 p-2 rounded-full hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-600 transition-colors"
+            className="absolute top-4 right-4 p-2 rounded-full hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-600 transition-colors active:scale-90"
          >
              {isPlaying ? <Loader2 className="animate-spin size-5" /> : <Play className="size-5" />}
          </button>
       </section>
 
       {/* Daily Lesson */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+      <section className="flex flex-col gap-3 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md transition-all">
         <div className="flex justify-between items-start">
              <p className="text-xs font-bold uppercase tracking-wide text-green-600 dark:text-green-400">{lesson.season}</p>
              {lessonProgress === 100 ? (
-                 <span className="px-2 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 text-[10px] font-bold uppercase rounded-full">Completed</span>
+                 <span className="px-2 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 text-[10px] font-bold uppercase rounded-full animate-in zoom-in">Completed</span>
              ) : (
-                 <button onClick={onOpenRoadmap} className="text-[10px] font-bold text-peach-dark hover:underline flex items-center gap-1">
-                    Δες το πλάνο της Εποχής <MapIcon className="size-3" />
+                 <button onClick={onOpenRoadmap} className="text-[10px] font-bold text-peach-dark hover:underline flex items-center gap-1 group">
+                    Δες το πλάνο της Εποχής <MapIcon className="size-3 group-hover:rotate-12 transition-transform" />
                  </button>
              )}
         </div>
@@ -386,9 +408,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
 
           {/* Detailed Step Info for In-Progress */}
           {lessonProgress > 0 && lessonProgress < 100 && activeLesson && (
-             <div className="mt-1 flex items-start gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 p-2.5 border border-slate-100 dark:border-slate-800">
+             <div className="mt-1 flex items-start gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 p-2.5 border border-slate-100 dark:border-slate-800 animate-in fade-in">
                 <div className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-peach/20 text-peach-dark">
-                   <div className="size-1.5 rounded-full bg-peach-dark" />
+                   <div className="size-1.5 rounded-full bg-peach-dark animate-pulse" />
                 </div>
                 <div className="flex-1">
                     <p className="text-[10px] uppercase font-bold text-slate-400">Τρέχον Βήμα</p>
@@ -402,14 +424,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
         <button 
           onClick={handleStartLesson}
           disabled={!activeLesson}
-          className="mt-2 w-full rounded-xl bg-peach px-4 py-3 text-sm font-bold text-slate-900 hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          className="mt-2 w-full rounded-xl bg-peach px-4 py-3 text-sm font-bold text-slate-900 hover:opacity-90 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
         >
           {lessonProgress === 100 ? 'Επανάληψη μαθήματος' : (lessonProgress > 0 ? 'Συνέχισε το μάθημα' : 'Έναρξη μαθήματος')}
         </button>
       </section>
 
       {/* Breakfast Ideas */}
-      <section className="flex items-center gap-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm mb-24">
+      <section className="flex items-center gap-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm mb-24 hover:shadow-md transition-all cursor-pointer active:scale-[0.99]">
         <img 
           className="size-16 shrink-0 rounded-xl object-cover" 
           src={BREAKFAST_IDEA.image} 
@@ -430,7 +452,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
             {/* Modal Header */}
             <div className="sticky top-0 z-20 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                    <button onClick={handleCloseLesson} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <button onClick={handleCloseLesson} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-90">
                         <X className="size-6 text-slate-500" />
                     </button>
                     <div className="flex flex-col">
@@ -461,7 +483,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
             <div className="flex-1 overflow-y-auto p-6 pb-24">
                 {isCompleted ? (
                    <div className="flex flex-col items-center justify-center h-full text-center space-y-6 animate-in zoom-in-95 duration-500">
-                      <div className="size-24 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400 mb-4 ring-4 ring-green-50 dark:ring-green-900/10">
+                      <div className="size-24 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400 mb-4 ring-4 ring-green-50 dark:ring-green-900/10 animate-in bounce-in duration-700">
                          <CheckCircle2 className="size-12" />
                       </div>
                       <div>
@@ -470,7 +492,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
                       </div>
                       <button 
                          onClick={handleCloseLesson}
-                         className="px-8 py-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-2xl hover:scale-105 transition-transform shadow-xl"
+                         className="px-8 py-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-2xl hover:scale-105 active:scale-95 transition-all shadow-xl"
                       >
                          Back to Dashboard
                       </button>

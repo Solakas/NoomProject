@@ -1,7 +1,7 @@
 
 import { GoogleGenAI, Modality, LiveServerMessage, GenerateContentResponse, Type } from "@google/genai";
 import { AudioUtils } from "./audio";
-import { FoodEntry, PsychologyInsight } from "../types";
+import { FoodEntry, PsychologyInsight, RecipeSuggestion } from "../types";
 
 // Access API Key safely
 const API_KEY = process.env.API_KEY || '';
@@ -11,7 +11,12 @@ export const GeminiService = {
   /**
    * Text Chat with Search Grounding and Thinking Mode
    */
-  createChat: (modelId: string = 'gemini-3-pro-preview', useSearch: boolean = false, useThinking: boolean = false) => {
+  createChat: (
+    modelId: string = 'gemini-2.5-flash', 
+    useSearch: boolean = false, 
+    useThinking: boolean = false,
+    userContext: string = ''
+  ) => {
     const tools: any[] = [];
     if (useSearch) {
       tools.push({ googleSearch: {} });
@@ -19,7 +24,12 @@ export const GeminiService = {
     
     const config: any = {
       tools,
-      systemInstruction: "You are a helpful, empathetic nutrition and wellness coach named Maria. You speak Greek by default but can switch to English. Keep answers concise and encouraging."
+      systemInstruction: `You are a helpful, empathetic nutrition and wellness coach named Maria. You speak Greek by default but can switch to English. Keep answers concise and encouraging.
+      
+      IMPORTANT USER CONTEXT (Use this to personalize advice):
+      ${userContext}
+      
+      Always tailor your responses to the user's specific calorie goals, remaining budget, and macronutrient needs described above.`
     };
 
     if (useThinking) {
@@ -38,7 +48,7 @@ export const GeminiService = {
    */
   analyzeImage: async (base64Image: string, mimeType: string, prompt: string) => {
     const response = await ai.models.generateContent({
-      model: 'gemini-3-pro-preview',
+      model: 'gemini-2.5-flash', // Optimized for speed
       contents: {
         parts: [
           { inlineData: { mimeType, data: base64Image } },
@@ -57,7 +67,7 @@ export const GeminiService = {
    */
   analyzeVideo: async (base64Video: string, mimeType: string, prompt: string) => {
       const response = await ai.models.generateContent({
-        model: 'gemini-3-pro-preview',
+        model: 'gemini-2.5-flash', // Optimized for speed
         contents: {
           parts: [
              { inlineData: { mimeType, data: base64Video } },
@@ -73,7 +83,7 @@ export const GeminiService = {
    */
   analyzeFoodText: async (text: string) => {
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash', // Fast model is usually sufficient for text extraction
+      model: 'gemini-flash-lite-latest', // Ultra-fast model for parsing
       contents: `Analyze this meal description: "${text}". Break it down into individual food items with estimated nutritional values. Return ONLY JSON.`,
       config: {
         responseMimeType: "application/json",
@@ -107,7 +117,7 @@ export const GeminiService = {
    */
   analyzeFoodImage: async (base64Image: string, mimeType: string) => {
     const response = await ai.models.generateContent({
-      model: 'gemini-3-pro-preview', // Stronger model for vision
+      model: 'gemini-2.5-flash', // Optimized for speed (Vision)
       contents: {
         parts: [
           { inlineData: { mimeType, data: base64Image } },
@@ -139,6 +149,55 @@ export const GeminiService = {
       }
     });
     return response.text ? JSON.parse(response.text) : { items: [] };
+  },
+
+  /**
+   * Lookup Product by Barcode using Search Grounding
+   */
+  lookupBarcode: async (barcode: string) => {
+     // We use gemini-2.5-flash for speed, but with Google Search tool enabled to find the product
+     const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: `Identify the food product with barcode: ${barcode}. Find its nutritional information for a standard serving.
+        Output the details in Greek.`,
+        config: {
+            tools: [{ googleSearch: {} }],
+            systemInstruction: "You are a nutrition assistant. Find the product and its nutrition facts."
+        }
+     });
+
+     // After getting the search result (text), we parse it into our JSON structure using a second lightweight call
+     const textResult = response.text;
+     
+     const jsonResponse = await ai.models.generateContent({
+        model: 'gemini-flash-lite-latest', // Use Lite for pure text extraction
+        contents: `Extract food item details from this text: "${textResult}". Return ONLY JSON matching the schema.`,
+        config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  items: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        name: { type: Type.STRING, description: "Name of the food in Greek" },
+                        amount: { type: Type.STRING, description: "Serving size found, e.g. '100g'" },
+                        calories: { type: Type.NUMBER },
+                        protein: { type: Type.NUMBER },
+                        carbs: { type: Type.NUMBER },
+                        fat: { type: Type.NUMBER }
+                      },
+                      required: ["name", "amount", "calories", "protein", "carbs", "fat"]
+                    }
+                  }
+                }
+            }
+        }
+     });
+
+     return jsonResponse.text ? JSON.parse(jsonResponse.text) : { items: [] };
   },
 
   /**
@@ -185,6 +244,101 @@ export const GeminiService = {
     return response.text ? JSON.parse(response.text) : {
        likes: [], riskPatterns: [], healthySwaps: [], reflectionQuestion: "Πώς ένιωσες με τα γεύματά σου σήμερα;"
     };
+  },
+
+  /**
+   * Recipe Assistant - Suggest Recipes based on ingredients
+   */
+  suggestRecipes: async (
+    input: { text?: string; base64Image?: string; mimeType?: string },
+    constraints: { time?: number; equipment?: string[] },
+    caloriesRemaining: number
+  ): Promise<RecipeSuggestion[]> => {
+    
+    const parts: any[] = [];
+    
+    if (input.base64Image && input.mimeType) {
+      parts.push({ inlineData: { mimeType: input.mimeType, data: input.base64Image } });
+      parts.push({ text: "Identify the ingredients in this image." });
+    } else if (input.text) {
+      parts.push({ text: `I have these ingredients: ${input.text}` });
+    }
+
+    const prompt = `
+      Act as a Greek nutritionist. Suggest 3 simple, beginner-friendly recipes using the provided ingredients and common pantry staples (oil, salt, herbs).
+      
+      Context:
+      - Remaining Daily Calories: ${caloriesRemaining} kcal.
+      - Max Time: ${constraints.time ? constraints.time + ' minutes' : 'No limit'}.
+      - Available Equipment: ${constraints.equipment?.join(', ') || 'Basic kitchen'}.
+
+      Requirements:
+      1. Output in Greek language.
+      2. Suggest "Smart Substitutions" to lower calories (e.g. yogurt instead of cream).
+      3. Estimate calories per serving.
+      4. Keep steps simple and concise.
+      5. Return valid JSON matching the schema.
+    `;
+    
+    parts.push({ text: prompt });
+
+    try {
+        const response = await ai.models.generateContent({
+          model: 'gemini-2.5-flash', // Use Flash for speed
+          contents: { parts },
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                 recipes: {
+                    type: Type.ARRAY,
+                    items: {
+                       type: Type.OBJECT,
+                       properties: {
+                          id: { type: Type.STRING },
+                          title: { type: Type.STRING },
+                          description: { type: Type.STRING },
+                          ingredients: { type: Type.ARRAY, items: { type: Type.STRING } },
+                          steps: { type: Type.ARRAY, items: { type: Type.STRING } },
+                          prepTime: { type: Type.NUMBER },
+                          difficulty: { type: Type.STRING, enum: ["easy", "medium", "hard"] },
+                          caloriesPerServing: { type: Type.NUMBER },
+                          servings: { type: Type.NUMBER },
+                          macrosPerServing: {
+                             type: Type.OBJECT,
+                             properties: { protein: { type: Type.NUMBER }, carbs: { type: Type.NUMBER }, fat: { type: Type.NUMBER } },
+                             required: ["protein", "carbs", "fat"]
+                          },
+                          substitutions: {
+                              type: Type.ARRAY,
+                              items: {
+                                 type: Type.OBJECT,
+                                 properties: {
+                                    original: { type: Type.STRING },
+                                    replacement: { type: Type.STRING },
+                                    description: { type: Type.STRING },
+                                    caloriesDelta: { type: Type.NUMBER }
+                                 },
+                                 required: ["original", "replacement", "description", "caloriesDelta"]
+                              }
+                          },
+                          equipment: { type: Type.ARRAY, items: { type: Type.STRING } }
+                       },
+                       required: ["id", "title", "description", "ingredients", "steps", "prepTime", "difficulty", "caloriesPerServing", "servings", "macrosPerServing", "substitutions", "equipment"]
+                    }
+                 }
+              },
+              required: ["recipes"]
+            }
+          }
+        });
+
+        return response.text ? JSON.parse(response.text).recipes : [];
+    } catch (e) {
+        console.error("Recipe generation failed", e);
+        return [];
+    }
   },
 
   /**

@@ -1,14 +1,18 @@
+
 import React, { useState, useRef, useEffect } from 'react';
-import { ChatMessage } from '../types';
+import { ChatMessage, UserProfile, Goal, NutritionData } from '../types';
 import { GeminiService } from '../services/gemini';
 import { Send, ArrowLeft, Search, BrainCircuit, Loader2, ExternalLink } from 'lucide-react';
 import { Chat, GenerateContentResponse } from '@google/genai';
 
 interface ChatSessionProps {
   onClose: () => void;
+  userProfile: UserProfile;
+  goal: Goal;
+  nutritionData: NutritionData;
 }
 
-export const ChatSession: React.FC<ChatSessionProps> = ({ onClose }) => {
+export const ChatSession: React.FC<ChatSessionProps> = ({ onClose, userProfile, goal, nutritionData }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     { role: 'model', text: 'Γεια σου! Είμαι η Μαρία. Πώς μπορώ να σε βοηθήσω σήμερα με τη διατροφή σου;' }
   ]);
@@ -19,6 +23,18 @@ export const ChatSession: React.FC<ChatSessionProps> = ({ onClose }) => {
   const chatSessionRef = useRef<Chat | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Construct context from real-time data
+  const contextString = `
+    User Profile: ${userProfile.age} years old, ${userProfile.gender}, Height: ${userProfile.height}cm, Start Weight: ${userProfile.startWeight}kg, Activity Level: ${userProfile.activity}.
+    Current Goal: ${goal.type}, Target Calories: ${nutritionData.calories.target} kcal/day.
+    Today's Nutrition Status:
+    - Calories Eaten: ${nutritionData.calories.burned} kcal
+    - Calories Remaining: ${nutritionData.calories.current} kcal
+    - Protein: ${nutritionData.macros.find(m => m.name === 'Πρωτεΐνη')?.current}/${nutritionData.macros.find(m => m.name === 'Πρωτεΐνη')?.target}g
+    - Carbs: ${nutritionData.macros.find(m => m.name === 'Υδατ/κες')?.current}/${nutritionData.macros.find(m => m.name === 'Υδατ/κες')?.target}g
+    - Fat: ${nutritionData.macros.find(m => m.name === 'Λιπαρά')?.current}/${nutritionData.macros.find(m => m.name === 'Λιπαρά')?.target}g
+  `;
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -27,10 +43,12 @@ export const ChatSession: React.FC<ChatSessionProps> = ({ onClose }) => {
     scrollToBottom();
   }, [messages]);
 
-  // Initialize chat session
+  // Initialize chat session with context. Update if context changes (e.g. new meal logged).
   useEffect(() => {
-    chatSessionRef.current = GeminiService.createChat('gemini-3-pro-preview', true, isThinkingMode);
-  }, [isThinkingMode]); // Re-create if mode changes (simplified for demo)
+    // Use Flash 2.5 by default for speed, Pro for Thinking mode
+    const modelId = isThinkingMode ? 'gemini-3-pro-preview' : 'gemini-2.5-flash';
+    chatSessionRef.current = GeminiService.createChat(modelId, true, isThinkingMode, contextString);
+  }, [isThinkingMode, contextString]); 
 
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
@@ -42,7 +60,8 @@ export const ChatSession: React.FC<ChatSessionProps> = ({ onClose }) => {
 
     try {
         if (!chatSessionRef.current) {
-             chatSessionRef.current = GeminiService.createChat('gemini-3-pro-preview', true, isThinkingMode);
+             const modelId = isThinkingMode ? 'gemini-3-pro-preview' : 'gemini-2.5-flash';
+             chatSessionRef.current = GeminiService.createChat(modelId, true, isThinkingMode, contextString);
         }
 
         const result = await chatSessionRef.current.sendMessage({ message: userMsg.text });
@@ -83,7 +102,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({ onClose }) => {
             </button>
             <div>
                 <h2 className="font-bold text-lg dark:text-white">Chat Assistant</h2>
-                <p className="text-xs text-slate-500">Powered by Gemini 3 Pro</p>
+                <p className="text-xs text-slate-500">Powered by Gemini {isThinkingMode ? '3 Pro' : '2.5 Flash'}</p>
             </div>
          </div>
          

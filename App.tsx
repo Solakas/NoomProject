@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
-import { AppMode, NutritionData, FoodEntry, UserProfile, Goal, WeightEntry } from './types';
+import { AppMode, NutritionData, FoodEntry, UserProfile, Goal, WeightEntry, RecipeSuggestion } from './types';
 import { APP_DATA, DAILY_AFFIRMATION, DAILY_LESSON } from './constants';
 import { HomeView } from './components/HomeView';
 import { LiveSession } from './components/LiveSession';
@@ -8,6 +8,7 @@ import { ChatSession } from './components/ChatSession';
 import { VisionSession } from './components/VisionSession';
 import { RoadmapView } from './components/RoadmapView';
 import { LogMealView } from './components/LogMealView';
+import { RecipeAssistantView } from './components/RecipeAssistantView';
 import { ProgressView } from './components/ProgressView';
 import { FoodJournalView } from './components/FoodJournalView';
 import { BottomNav } from './components/BottomNav';
@@ -40,6 +41,9 @@ export default function App() {
   const [mode, setMode] = useState<AppMode>(AppMode.HOME);
   const [targetLessonId, setTargetLessonId] = useState<string | null>(null);
   
+  // Global Date Selection
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  
   // Data State
   const [foodHistory, setFoodHistory] = useState<FoodEntry[]>([]);
   const [editingEntry, setEditingEntry] = useState<FoodEntry | null>(null);
@@ -51,29 +55,46 @@ export default function App() {
 
   // Derived Nutrition Data (Single source of truth)
   const nutritionData = useMemo<NutritionData>(() => {
-    const totalBurned = foodHistory.reduce((acc, entry) => acc + entry.totalCalories, 0);
+    // Filter burned calories for the selected date only
+    const dailyBurned = foodHistory
+      .filter(entry => {
+        const d = new Date(entry.date);
+        return d.getDate() === selectedDate.getDate() &&
+               d.getMonth() === selectedDate.getMonth() &&
+               d.getFullYear() === selectedDate.getFullYear();
+      })
+      .reduce((acc, entry) => acc + entry.totalCalories, 0);
     
-    const totalProtein = foodHistory.reduce((acc, entry) => acc + entry.totalMacros.protein, 0);
-    const totalCarbs = foodHistory.reduce((acc, entry) => acc + entry.totalMacros.carbs, 0);
-    const totalFat = foodHistory.reduce((acc, entry) => acc + entry.totalMacros.fat, 0);
+    // Calculate macros for the selected date
+    const dailyProtein = foodHistory
+      .filter(entry => new Date(entry.date).toDateString() === selectedDate.toDateString())
+      .reduce((acc, entry) => acc + entry.totalMacros.protein, 0);
+      
+    const dailyCarbs = foodHistory
+      .filter(entry => new Date(entry.date).toDateString() === selectedDate.toDateString())
+      .reduce((acc, entry) => acc + entry.totalMacros.carbs, 0);
+      
+    const dailyFat = foodHistory
+      .filter(entry => new Date(entry.date).toDateString() === selectedDate.toDateString())
+      .reduce((acc, entry) => acc + entry.totalMacros.fat, 0);
     
     // Use userGoal target instead of static constant if available
     const dailyTarget = userGoal.targetCalories || APP_DATA.calories.target;
 
     return {
        calories: {
-         current: Math.max(0, dailyTarget - totalBurned),
+         current: Math.max(0, dailyTarget - dailyBurned),
          target: dailyTarget,
-         burned: totalBurned
+         burned: dailyBurned
        },
        macros: APP_DATA.macros.map(m => {
-         if (m.name === 'Πρωτεΐνη') return { ...m, current: totalProtein };
-         if (m.name === 'Υδατ/κες') return { ...m, current: totalCarbs };
-         if (m.name === 'Λιπαρά') return { ...m, current: totalFat };
+         if (m.name === 'Πρωτεΐνη') return { ...m, current: dailyProtein };
+         if (m.name === 'Υδατ/κες') return { ...m, current: dailyCarbs };
+         if (m.name === 'Λιπαρά') return { ...m, current: dailyFat };
          return m;
        })
     };
-  }, [foodHistory, userGoal]);
+  }, [foodHistory, userGoal, selectedDate]);
 
   // Navigation Handlers
   const goHome = () => setMode(AppMode.HOME);
@@ -108,6 +129,33 @@ export default function App() {
   const handleCancelLog = () => {
      setMode(AppMode.FOOD);
   };
+  
+  // Recipe Logic
+  const handleLogRecipe = (recipe: RecipeSuggestion) => {
+     // Convert recipe to a FoodEntry
+     const newEntry: FoodEntry = {
+         id: Date.now().toString(),
+         date: new Date(), // Default to now, will be overridden in LogMealView if targetDate is used
+         mealType: 'lunch', // Default, user can change
+         mealLabel: 'ΜΕΣΗΜΕΡΙΑΝΟ',
+         description: `Συνταγή: ${recipe.title}`,
+         totalCalories: recipe.caloriesPerServing,
+         totalMacros: recipe.macrosPerServing,
+         items: [
+             {
+                 name: recipe.title,
+                 amount: '1 μερίδα',
+                 calories: recipe.caloriesPerServing,
+                 protein: recipe.macrosPerServing.protein,
+                 carbs: recipe.macrosPerServing.carbs,
+                 fat: recipe.macrosPerServing.fat
+             }
+         ]
+     };
+     
+     setEditingEntry(newEntry);
+     setMode(AppMode.LOG_MEAL);
+  };
 
   // Progress Handlers
   const handleUpdateProfile = (profile: UserProfile) => {
@@ -126,7 +174,7 @@ export default function App() {
     <div className="relative min-h-screen bg-surface-light dark:bg-surface-dark overflow-hidden flex flex-col font-sans text-slate-800 dark:text-slate-100">
       <Toaster position="top-center" />
       
-      {/* Global Header - Show on Home only. Progress now has its own styled header. */}
+      {/* Global Header - Show on Home only. Progress & Journal have their own styled headers. */}
       {(mode === AppMode.HOME) && <Header />}
 
       <main className="flex-1 overflow-y-auto pb-24 relative">
@@ -136,7 +184,11 @@ export default function App() {
             affirmation={DAILY_AFFIRMATION} 
             lesson={DAILY_LESSON}
             onOpenRoadmap={() => setMode(AppMode.ROADMAP)}
-            onLogMeal={handleStartLogMeal}
+            onLogMeal={() => {
+                setSelectedDate(new Date()); // Default to today when logging from home
+                handleStartLogMeal();
+            }}
+            onOpenRecipeAssistant={() => setMode(AppMode.RECIPE_ASSISTANT)}
             targetLessonId={targetLessonId}
           />
         )}
@@ -146,7 +198,12 @@ export default function App() {
         )}
 
         {mode === AppMode.CHAT && (
-          <ChatSession onClose={goHome} />
+          <ChatSession 
+            onClose={goHome} 
+            userProfile={userProfile}
+            goal={userGoal}
+            nutritionData={nutritionData}
+          />
         )}
 
         {mode === AppMode.VISION && (
@@ -165,15 +222,27 @@ export default function App() {
               history={foodHistory}
               onLogMeal={handleStartLogMeal}
               onEditMeal={handleStartEditMeal}
+              selectedDate={selectedDate}
+              onDateSelect={setSelectedDate}
            />
+        )}
+        
+        {mode === AppMode.RECIPE_ASSISTANT && (
+            <RecipeAssistantView 
+                onClose={() => setMode(AppMode.HOME)}
+                onLogRecipe={handleLogRecipe}
+                currentCalories={nutritionData.calories.current}
+            />
         )}
 
         {mode === AppMode.LOG_MEAL && (
           <LogMealView 
             currentData={nutritionData}
             initialEntry={editingEntry}
+            targetDate={selectedDate}
             onClose={handleCancelLog}
             onSave={handleSaveMeal}
+            onRequestRecipe={() => setMode(AppMode.RECIPE_ASSISTANT)}
           />
         )}
 

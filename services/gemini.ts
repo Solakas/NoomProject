@@ -396,7 +396,7 @@ export const GeminiService = {
              nextStartTime += audioBuffer.duration;
           }
         },
-        onError: (e) => onError(e),
+        onerror: (e) => onError(e),
         onclose: () => console.log('Live session closed')
       },
       config: {

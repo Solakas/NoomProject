@@ -2,7 +2,9 @@
 import React, { useState, useEffect } from 'react';
 import { NutritionData, Affirmation, Lesson as HomeLesson } from '../types';
 import { Lesson as ContentLesson, Step } from '../content/lessons/types';
-import { COURSE_MICRONUTRIENTS_HYDRATION, COURSE_ENERGY_BASICS, ERA1_FOUNDATIONS_COURSES } from '../content/lessons/era1-foundations';
+import { COURSE_ENERGY_BASICS, ERA1_FOUNDATIONS_COURSES } from '../content/lessons/era1-foundations';
+import { ERA2_DAILY_LIFE_COURSES } from '../content/lessons/era2-daily-life';
+import { ERA3_MIND_RELATIONSHIP_COURSES } from '../content/lessons/era3-mindset';
 import { COLOR_MAP, BREAKFAST_IDEA } from '../constants';
 import { GeminiService } from '../services/gemini';
 import { AudioUtils } from '../services/audio';
@@ -34,9 +36,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
   const [quizStatus, setQuizStatus] = useState<'idle' | 'correct' | 'error'>('idle');
   const [reflectionText, setReflectionText] = useState('');
 
-  // Helper to find any lesson from Era 1
+  // Helper to find any lesson from Era 1, Era 2 or Era 3
   const findLessonById = (id: string): ContentLesson | undefined => {
-      for (const course of ERA1_FOUNDATIONS_COURSES) {
+      const allCourses = [...ERA1_FOUNDATIONS_COURSES, ...ERA2_DAILY_LIFE_COURSES, ...ERA3_MIND_RELATIONSHIP_COURSES];
+      for (const course of allCourses) {
           const found = course.lessons.find(l => l.lessonId === id);
           if (found) return found;
       }

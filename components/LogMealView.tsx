@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, Camera, Upload, Sparkles, Trash2, Plus, Check, Loader2, Save, Calendar, ScanBarcode, Type as TypeIcon, ChefHat } from 'lucide-react';
+import { ArrowLeft, Camera, Upload, Sparkles, Trash2, Plus, Check, Loader2, Save, Calendar, ScanBarcode, Type as TypeIcon, ChefHat, ChevronDown, Sun, Utensils, Moon, IceCream, Coffee, Cookie } from 'lucide-react';
 import { NutritionData, MealType, FoodItem, FoodEntry } from '../types';
 import { MEAL_TYPE_LABELS } from '../constants';
 import { GeminiService } from '../services/gemini';
@@ -17,6 +17,15 @@ interface LogMealViewProps {
   onSave: (entry: FoodEntry) => void;
   onRequestRecipe: () => void;
 }
+
+const MEAL_ICONS: Record<string, { icon: any, color: string }> = {
+  breakfast: { icon: Sun, color: 'text-amber-500' },
+  snack_morning: { icon: Coffee, color: 'text-orange-400' },
+  lunch: { icon: Utensils, color: 'text-green-500' },
+  snack_afternoon: { icon: Cookie, color: 'text-pink-400' },
+  dinner: { icon: Moon, color: 'text-indigo-500' },
+  snack: { icon: IceCream, color: 'text-sky-500' },
+};
 
 export const LogMealView: React.FC<LogMealViewProps> = ({ currentData, initialEntry, targetDate, onClose, onSave, onRequestRecipe }) => {
   const [mode, setMode] = useState<'text' | 'photo' | 'barcode'>('text');
@@ -219,6 +228,9 @@ export const LogMealView: React.FC<LogMealViewProps> = ({ currentData, initialEn
      fat: acc.fat + item.fat,
   }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
 
+  const currentMealConfig = MEAL_ICONS[mealType] || MEAL_ICONS.snack;
+  const CurrentIcon = currentMealConfig.icon;
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-surface-light dark:bg-surface-dark overflow-y-auto animate-in slide-in-from-bottom duration-300">
       {/* Header */}
@@ -328,17 +340,23 @@ export const LogMealView: React.FC<LogMealViewProps> = ({ currentData, initialEn
                     </div>
                 )}
 
-                <div>
+                <div className="relative group">
                     <label className="block text-xs font-bold uppercase text-slate-500 mb-1.5">Γεύμα</label>
+                    <div className="absolute left-3 top-9 p-2 bg-white dark:bg-slate-700 rounded-xl shadow-sm transition-transform group-hover:scale-105 pointer-events-none z-10">
+                        <CurrentIcon className={`size-5 ${currentMealConfig.color}`} />
+                    </div>
                     <select 
                         value={mealType}
                         onChange={(e) => setMealType(e.target.value as MealType)}
-                        className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-peach appearance-none transition-all hover:border-peach"
+                        className="w-full p-4 pl-16 pr-10 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-peach appearance-none transition-all font-bold text-sm hover:border-peach cursor-pointer relative"
                     >
                         {Object.entries(MEAL_TYPE_LABELS).map(([key, label]) => (
                             <option key={key} value={key}>{label}</option>
                         ))}
                     </select>
+                    <div className="absolute right-4 top-9 pointer-events-none text-slate-400">
+                        <ChevronDown className="size-5" />
+                    </div>
                 </div>
 
                 {mode !== 'barcode' && (
@@ -384,18 +402,28 @@ export const LogMealView: React.FC<LogMealViewProps> = ({ currentData, initialEn
                                     <p className="text-xs text-slate-500 italic line-clamp-1">{initialEntry.description}</p>
                                 )}
                             </div>
-                            <select 
-                                value={mealType}
-                                onChange={(e) => setMealType(e.target.value as MealType)}
-                                className="p-2 pr-8 rounded-lg bg-slate-100 dark:bg-slate-800 border-none text-sm font-bold text-slate-900 dark:text-white"
-                            >
-                                {Object.entries(MEAL_TYPE_LABELS).map(([key, label]) => (
-                                    <option key={key} value={key}>{label}</option>
-                                ))}
-                            </select>
+                            <div className="relative">
+                                <div className="absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none">
+                                    <CurrentIcon className={`size-4 ${currentMealConfig.color}`} />
+                                </div>
+                                <select 
+                                    value={mealType}
+                                    onChange={(e) => setMealType(e.target.value as MealType)}
+                                    className="pl-8 pr-8 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border-none text-sm font-bold text-slate-900 dark:text-white appearance-none cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors focus:ring-2 focus:ring-peach outline-none"
+                                >
+                                    {Object.entries(MEAL_TYPE_LABELS).map(([key, label]) => (
+                                        <option key={key} value={key}>{label}</option>
+                                    ))}
+                                </select>
+                                <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                    <ChevronDown className="size-3" />
+                                </div>
+                            </div>
                          </div>
                      ) : (
-                        <h3 className="font-bold text-lg text-slate-900 dark:text-white">Αναγνωρισμένα τρόφιμα</h3>
+                        <div className="flex items-center justify-between mb-2">
+                            <h3 className="font-bold text-lg text-slate-900 dark:text-white">Αναγνωρισμένα τρόφιμα</h3>
+                        </div>
                      )}
 
                      {analyzedItems.map((item, idx) => (

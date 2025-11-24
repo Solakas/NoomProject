@@ -1,7 +1,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { PersonalDetails, GoalProjection, ActivityLevel, Gender } from '../../types';
-import { ArrowRight, ArrowLeft, Info, Check } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Info, Check, Calendar } from 'lucide-react';
 import { PandaAvatar } from './PandaAvatar';
 
 interface StepPersonalDetailsProps {
@@ -135,7 +135,7 @@ export const StepPersonalDetails: React.FC<StepPersonalDetailsProps> = ({ initia
     <div className="space-y-6 animate-in fade-in slide-in-from-right duration-300 w-full">
         <div className="text-center">
             <div className="w-full flex justify-center">
-                <PandaAvatar pose="age" className="h-56 w-56 mb-6 text-slate-800 dark:text-white" />
+                <PandaAvatar pose="age" className="h-56 w-56 mb-6" />
             </div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Πόσο χρονών είσαι;</h2>
             <p className="text-slate-500 dark:text-slate-400">Για να υπολογίσουμε σωστά τον μεταβολισμό σου.</p>
@@ -177,7 +177,7 @@ export const StepPersonalDetails: React.FC<StepPersonalDetailsProps> = ({ initia
     <div className="space-y-6 animate-in fade-in slide-in-from-right duration-300 w-full">
         <div className="text-center">
             <div className="w-full flex justify-center">
-                <PandaAvatar pose="gender" className="h-56 w-56 mb-6 text-slate-800 dark:text-white" />
+                <PandaAvatar pose="gender" className="h-56 w-56 mb-6" />
             </div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Ποιο είναι το φύλο σου;</h2>
             <p className="text-slate-500 dark:text-slate-400">Οι διατροφικές ανάγκες διαφέρουν βιολογικά.</p>
@@ -213,7 +213,7 @@ export const StepPersonalDetails: React.FC<StepPersonalDetailsProps> = ({ initia
     <div className="space-y-6 animate-in fade-in slide-in-from-right duration-300 w-full">
         <div className="text-center">
             <div className="w-full flex justify-center">
-                <PandaAvatar pose="height" className="h-56 w-56 mb-6 text-slate-800 dark:text-white" />
+                <PandaAvatar pose="height" className="h-56 w-56 mb-6" />
             </div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Ποιο είναι το ύψος σου;</h2>
         </div>
@@ -236,7 +236,7 @@ export const StepPersonalDetails: React.FC<StepPersonalDetailsProps> = ({ initia
     <div className="space-y-6 animate-in fade-in slide-in-from-right duration-300 w-full">
         <div className="text-center">
             <div className="w-full flex justify-center">
-                <PandaAvatar pose="activity" className="h-56 w-56 mb-6 text-slate-800 dark:text-white" />
+                <PandaAvatar pose="activity" className="h-56 w-56 mb-6" />
             </div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Πόσο κινείσαι καθημερινά;</h2>
             <p className="text-slate-500 dark:text-slate-400">Χωρίς να υπολογίζουμε την προπόνηση.</p>
@@ -272,7 +272,7 @@ export const StepPersonalDetails: React.FC<StepPersonalDetailsProps> = ({ initia
     <div className="space-y-6 animate-in fade-in slide-in-from-right duration-300 w-full">
         <div className="text-center">
             <div className="w-full flex justify-center">
-                <PandaAvatar pose="weight" className="h-56 w-56 mb-6 text-slate-800 dark:text-white" />
+                <PandaAvatar pose="weight" className="h-56 w-56 mb-6" />
             </div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Ποιο είναι το βάρος σου τώρα;</h2>
             <p className="text-slate-500 dark:text-slate-400">Είναι απλώς ένα νούμερο εκκίνησης.</p>
@@ -296,7 +296,7 @@ export const StepPersonalDetails: React.FC<StepPersonalDetailsProps> = ({ initia
     <div className="space-y-6 animate-in fade-in slide-in-from-right duration-300 w-full">
         <div className="text-center">
             <div className="w-full flex justify-center">
-                <PandaAvatar pose="target" className="h-56 w-56 mb-6 text-slate-800 dark:text-white" />
+                <PandaAvatar pose="target" className="h-56 w-56 mb-6" />
             </div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Ποιος είναι ο στόχος σου;</h2>
             <p className="text-slate-500 dark:text-slate-400">Πού θα ένιωθες πιο άνετα;</p>
@@ -316,51 +316,68 @@ export const StepPersonalDetails: React.FC<StepPersonalDetailsProps> = ({ initia
     </div>
   );
 
-  const renderProjectionStep = () => (
-    <div className="animate-in fade-in slide-in-from-right duration-300 w-full">
-        <div className="text-center mb-6">
-            <div className="w-full flex justify-center">
-                <PandaAvatar pose="projection" className="h-40 w-40 mb-6 text-slate-800 dark:text-white" />
+  const renderProjectionStep = () => {
+    const targetDate = projection ? new Date(projection.finalGoalDate) : new Date();
+    const month = targetDate.toLocaleDateString('el-GR', { month: 'long' });
+    const year = targetDate.getFullYear();
+
+    return (
+        <div className="animate-in fade-in slide-in-from-right duration-300 w-full">
+            <div className="text-center mb-6">
+                <div className="w-full flex justify-center">
+                    <PandaAvatar pose="projection" className="h-40 w-40 mb-6" />
+                </div>
+                <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Το πλάνο σου</h2>
+                <p className="text-slate-600 dark:text-slate-300 text-sm">
+                    Με βάση τα στοιχεία σου, αυτό είναι ένα υγιές και ρεαλιστικό χρονοδιάγραμμα.
+                </p>
             </div>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Το πλάνο σου</h2>
-            <p className="text-slate-600 dark:text-slate-300 text-sm">
-                Με βάση τα στοιχεία σου, αυτό είναι ένα υγιές και ρεαλιστικό χρονοδιάγραμμα.
-            </p>
+
+            {projection && (
+            <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-slate-100 dark:border-slate-800">
+                <div className="h-40 w-full relative mb-6">
+                    <GraphView projection={projection} />
+                </div>
+
+                {/* Date Mention */}
+                <div className="text-center mb-6 bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Εκτιμωμενος Στοχος</p>
+                    <div className="flex items-center justify-center gap-2">
+                        <Calendar className="size-5 text-peach" />
+                        <p className="text-lg font-extrabold text-slate-900 dark:text-white">
+                            {month} {year}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex items-center justify-center gap-6 text-xs font-bold mb-4">
+                    <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full bg-peach"></div>
+                        <span className="text-slate-700 dark:text-slate-300">Εφαρμογή</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full bg-red-400/50 dashed-border-simulate"></div>
+                        <span className="text-slate-400">Αυστηρή δίαιτα</span>
+                    </div>
+                </div>
+
+                <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-xs text-blue-800 dark:text-blue-200 flex gap-2 items-start">
+                    <Info className="size-4 shrink-0 mt-0.5" />
+                    <p>
+                        Η μέθοδός μας στοχεύει σε σταθερή αλλαγή συνηθειών για να αποφύγεις την επαναπρόσληψη βάρους (yo-yo effect).
+                    </p>
+                </div>
+            </div>
+            )}
         </div>
-
-        {projection && (
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border border-slate-100 dark:border-slate-800">
-              <div className="h-40 w-full relative mb-4">
-                  <GraphView projection={projection} />
-              </div>
-
-              <div className="flex items-center justify-center gap-6 text-xs font-bold mb-4">
-                  <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-peach"></div>
-                      <span className="text-slate-700 dark:text-slate-300">Εφαρμογή</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-red-400/50 dashed-border-simulate"></div>
-                      <span className="text-slate-400">Αυστηρή δίαιτα</span>
-                  </div>
-              </div>
-
-              <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-xs text-blue-800 dark:text-blue-200 flex gap-2 items-start">
-                  <Info className="size-4 shrink-0 mt-0.5" />
-                  <p>
-                      Η μέθοδός μας στοχεύει σε σταθερή αλλαγή συνηθειών για να αποφύγεις την επαναπρόσληψη βάρους (yo-yo effect).
-                  </p>
-              </div>
-          </div>
-        )}
-    </div>
-  );
+    );
+  };
 
   // Main Render
   return (
     <div className="flex flex-col h-full p-6 overflow-y-auto pb-32 relative">
       
-      {/* Dynamic Content - Updated layout: start aligned, top padded */}
+      {/* Dynamic Content - Start aligned with top padding */}
       <div className="flex-1 max-w-sm mx-auto w-full flex flex-col items-center justify-start pt-6">
           {subStep === 0 && renderAgeStep()}
           {subStep === 1 && renderGenderStep()}
@@ -399,7 +416,7 @@ export const StepPersonalDetails: React.FC<StepPersonalDetailsProps> = ({ initia
   );
 };
 
-// Helper component to render the SVG graph
+// Helper component to render the SVG graph with animations
 const GraphView: React.FC<{ projection: GoalProjection }> = ({ projection }) => {
     const { appCurvePoints, strictDietCurvePoints } = projection;
     const width = 300;
@@ -424,21 +441,52 @@ const GraphView: React.FC<{ projection: GoalProjection }> = ({ projection }) => 
 
     return (
         <svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} className="overflow-visible">
+            <style>
+                {`
+                    @keyframes draw {
+                        from { stroke-dashoffset: 1000; }
+                        to { stroke-dashoffset: 0; }
+                    }
+                    @keyframes fadeIn {
+                        from { opacity: 0; transform: scale(0); }
+                        to { opacity: 1; transform: scale(1); }
+                    }
+                    @keyframes fadeLine {
+                        from { opacity: 0; }
+                        to { opacity: 0.6; }
+                    }
+                    .path-anim {
+                        stroke-dasharray: 1000;
+                        stroke-dashoffset: 1000;
+                        animation: draw 2s ease-out forwards;
+                    }
+                    .fade-line-anim {
+                        opacity: 0;
+                        animation: fadeLine 1s ease-out 0.5s forwards;
+                    }
+                    .dot-anim {
+                        transform-box: fill-box;
+                        transform-origin: center;
+                        opacity: 0;
+                        animation: fadeIn 0.5s ease-out 1.8s forwards;
+                    }
+                `}
+            </style>
             {/* Grid */}
             <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="currentColor" className="text-slate-200 dark:text-slate-700" strokeWidth="1" />
             <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="currentColor" className="text-slate-200 dark:text-slate-700" strokeWidth="1" />
 
-            {/* Strict Diet Curve (Red, Dashed) */}
+            {/* Strict Diet Curve (Red, Dashed) - Fade In Animation */}
             <path 
                 d={buildPath(strictDietCurvePoints)} 
                 fill="none" 
                 stroke="#F87171" 
                 strokeWidth="2" 
                 strokeDasharray="4 4"
-                strokeOpacity="0.6"
+                className="fade-line-anim"
             />
 
-            {/* App Curve (Peach, Solid) */}
+            {/* App Curve (Peach, Solid) - Draw Animation */}
             <path 
                 d={buildPath(appCurvePoints)} 
                 fill="none" 
@@ -446,10 +494,17 @@ const GraphView: React.FC<{ projection: GoalProjection }> = ({ projection }) => 
                 strokeWidth="3" 
                 strokeLinecap="round" 
                 strokeLinejoin="round"
+                className="path-anim"
             />
 
-            {/* End Points */}
-            <circle cx={getX(appCurvePoints[appCurvePoints.length-1].month)} cy={getY(appCurvePoints[appCurvePoints.length-1].weight)} r="4" fill="#FFC89A" />
+            {/* End Points - Pop In Animation */}
+            <circle 
+                cx={getX(appCurvePoints[appCurvePoints.length-1].month)} 
+                cy={getY(appCurvePoints[appCurvePoints.length-1].weight)} 
+                r="4" 
+                fill="#FFC89A" 
+                className="dot-anim"
+            />
         </svg>
     );
 };

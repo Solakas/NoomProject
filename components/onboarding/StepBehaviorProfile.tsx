@@ -1,7 +1,8 @@
 
 import React, { useState, useMemo } from 'react';
 import { BehavioralAnswers, BehavioralProfile, BehavioralProfileId } from '../../types';
-import { ArrowRight, ArrowLeft, BrainCircuit, Check, Star, Shield, Search } from 'lucide-react';
+import { ArrowRight, ArrowLeft, BrainCircuit } from 'lucide-react';
+import { PandaAvatar } from './PandaAvatar';
 
 interface StepBehaviorProfileProps {
   initialAnswers?: BehavioralAnswers;
@@ -92,9 +93,6 @@ export const StepBehaviorProfile: React.FC<StepBehaviorProfileProps> = ({ initia
       }
     });
 
-    // Special check: if curious_learner score is very low (q5 <= 2), they might be proof_seeker or all_or_nothing
-    // The weights above handle this naturally (low score won't win).
-
     const profileData = PROFILES[profileId];
     setCalculatedProfile({ id: profileId, ...profileData });
     setShowResult(true);
@@ -171,34 +169,27 @@ export const StepBehaviorProfile: React.FC<StepBehaviorProfileProps> = ({ initia
   }
 
   // --- View: Result ---
-  const profileIcon = {
-    proof_seeker: <Search className="size-12 text-blue-500" />,
-    all_or_nothing: <Shield className="size-12 text-red-500" />,
-    comfort_eater: <Star className="size-12 text-purple-500" />,
-    curious_learner: <BrainCircuit className="size-12 text-green-500" />
-  }[calculatedProfile?.id || 'proof_seeker'];
-
   const profileColor = {
-    proof_seeker: 'bg-blue-50 dark:bg-blue-900/20 border-blue-100 dark:border-blue-900/30 text-blue-900 dark:text-blue-100',
-    all_or_nothing: 'bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-900/30 text-red-900 dark:text-red-100',
-    comfort_eater: 'bg-purple-50 dark:bg-purple-900/20 border-purple-100 dark:border-purple-900/30 text-purple-900 dark:text-purple-100',
-    curious_learner: 'bg-green-50 dark:bg-green-900/20 border-green-100 dark:border-green-900/30 text-green-900 dark:text-green-100',
+    proof_seeker: 'border-blue-100 dark:border-blue-900/30 text-blue-900 dark:text-blue-100',
+    all_or_nothing: 'border-red-100 dark:border-red-900/30 text-red-900 dark:text-red-100',
+    comfort_eater: 'border-purple-100 dark:border-purple-900/30 text-purple-900 dark:text-purple-100',
+    curious_learner: 'border-green-100 dark:border-green-900/30 text-green-900 dark:text-green-100',
   }[calculatedProfile?.id || 'proof_seeker'];
 
   return (
-    <div className="flex flex-col h-full p-6 animate-in zoom-in-95 duration-500">
+    <div className="flex flex-col h-full p-6 animate-in zoom-in-95 duration-500 overflow-y-auto pb-32">
        <div className="flex-1 flex flex-col items-center justify-center text-center space-y-6">
           <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Το προφιλ συμπεριφορας σου</p>
           
-          <div className={`p-6 rounded-full ${profileColor.split(' ')[0]} mb-4 animate-bounce-slow`}>
-             {profileIcon}
+          <div className="flex justify-center mb-4">
+             <PandaAvatar pose={calculatedProfile?.id} className="w-56 h-56" />
           </div>
 
           <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
              {calculatedProfile?.title}
           </h2>
 
-          <div className={`p-6 rounded-3xl border ${profileColor} text-left`}>
+          <div className={`p-6 rounded-3xl border bg-slate-50 dark:bg-slate-800/20 ${profileColor} text-left`}>
              <p className="text-sm font-medium leading-relaxed mb-4 opacity-90">
                 {calculatedProfile?.description}
              </p>

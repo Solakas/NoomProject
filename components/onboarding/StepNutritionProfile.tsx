@@ -1,7 +1,8 @@
 
 import React, { useState, useMemo } from 'react';
 import { NutritionAnswers, NutritionProfile, NutritionProfileId, GoalProjection } from '../../types';
-import { ArrowRight, ArrowLeft, Utensils, Moon, Carrot, Zap, Clock, Info } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Utensils, Zap } from 'lucide-react';
+import { PandaAvatar } from './PandaAvatar';
 
 interface StepNutritionProfileProps {
   initialAnswers?: NutritionAnswers;
@@ -92,10 +93,6 @@ export const StepNutritionProfile: React.FC<StepNutritionProfileProps> = ({ init
     const totalScore = behaviorScore + nutritionScore; // Behavior (5-25) + Nutrition (5-25) = 10-50
 
     let improvementPercent = 0;
-    // Logic: Lower scores in behavior usually mean user is stricter/anxious, higher mean relaxed.
-    // Actually, based on typical quiz logic:
-    // Higher answers in behavior (Step 2) usually meant "Very Often" to things like "Giving up" or "Emotional eating".
-    // So HIGH score = More room for improvement = Bigger impact of the app.
     
     if (totalScore >= 35) improvementPercent = 18;      // Great potential for optimization
     else if (totalScore >= 20) improvementPercent = 12; // Good potential
@@ -109,8 +106,7 @@ export const StepNutritionProfile: React.FC<StepNutritionProfileProps> = ({ init
     const finalGoalDate = new Date();
     finalGoalDate.setDate(finalGoalDate.getDate() + adjustedDurationDays);
 
-    // Adjust curve points to compress them in time (simulate reaching goal faster)
-    // We keep the weights but "shift" the months slightly to visually represent faster progress
+    // Adjust curve points
     const updatedAppCurve = currentProjection.appCurvePoints.map(p => ({
         ...p,
         month: p.month * (1 - improvementPercent / 100)
@@ -209,12 +205,8 @@ export const StepNutritionProfile: React.FC<StepNutritionProfileProps> = ({ init
        <div className="flex-1 flex flex-col items-center text-center space-y-6 mb-8">
           <p className="text-xs font-bold uppercase tracking-widest text-slate-400">ΤΟ ΔΙΑΤΡΟΦΙΚΟ ΣΟΥ ΠΡΟΦΙΛ</p>
           
-          <div className="p-5 bg-orange-100 dark:bg-orange-900/30 rounded-full text-orange-600 dark:text-orange-300 mb-2 animate-bounce-slow">
-             {profile.id === 'evening_eater' ? <Moon className="size-10" /> :
-              profile.id === 'carb_lover' ? <Utensils className="size-10" /> :
-              profile.id === 'snacker' ? <Clock className="size-10" /> :
-              <Zap className="size-10" />
-             }
+          <div className="flex justify-center mb-2">
+             <PandaAvatar pose={profile.id} className="w-56 h-56" />
           </div>
 
           <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">
@@ -234,8 +226,12 @@ export const StepNutritionProfile: React.FC<StepNutritionProfileProps> = ({ init
            
            <div className="relative z-10">
                <div className="flex items-center gap-2 mb-4">
-                   <span className="bg-peach text-slate-900 text-[10px] font-bold px-2 py-1 rounded-md uppercase">New Estimate</span>
-                   <span className="text-xs opacity-80 line-through">{new Date(currentProjection!.initialGoalDate).toLocaleDateString('el-GR', { month: 'short' })}</span>
+                   <span className="bg-peach text-slate-900 text-[10px] font-bold px-2 py-1 rounded-md uppercase">Νέα Εκτίμηση</span>
+                   {currentProjection && (
+                       <span className="text-xs opacity-60 line-through flex items-center gap-1">
+                           {new Date(currentProjection.initialGoalDate).toLocaleDateString('el-GR', { month: 'short' })}
+                       </span>
+                   )}
                </div>
                
                <h3 className="text-lg font-bold leading-tight mb-1">
@@ -245,8 +241,19 @@ export const StepNutritionProfile: React.FC<StepNutritionProfileProps> = ({ init
                    Με βάση τα προφίλ σου, μικρές αλλαγές στη δομή και τις συνήθειες θα επιταχύνουν το αποτέλεσμα με φυσικό τρόπο.
                </p>
 
-               <div className="h-32 w-full">
-                   <UpdatedGraphView projection={projection} />
+               <div className="h-32 w-full mb-4">
+                   <UpdatedGraphView projection={projection} previousProjection={currentProjection} />
+               </div>
+
+               <div className="flex items-center justify-between text-[10px] font-medium opacity-60">
+                   <div className="flex items-center gap-1.5">
+                       <div className="w-2 h-2 bg-white/30 rounded-full"></div>
+                       <span>Αρχική εκτίμηση</span>
+                   </div>
+                   <div className="flex items-center gap-1.5">
+                       <div className="w-2 h-2 bg-peach rounded-full"></div>
+                       <span>Βελτιωμένη</span>
+                   </div>
                </div>
            </div>
        </div>
@@ -263,36 +270,100 @@ export const StepNutritionProfile: React.FC<StepNutritionProfileProps> = ({ init
   );
 };
 
-// Small helper to render the updated graph (Simplified version of Step 1 graph)
-const UpdatedGraphView: React.FC<{ projection: GoalProjection }> = ({ projection }) => {
+// Small helper to render the updated graph with comparison
+const UpdatedGraphView: React.FC<{ projection: GoalProjection, previousProjection?: GoalProjection | null }> = ({ projection, previousProjection }) => {
     const points = projection.appCurvePoints;
+    const prevPoints = previousProjection?.appCurvePoints || [];
+    
     if (!points || points.length === 0) return null;
 
     const width = 300;
-    const height = 100;
-    const padding = 10;
+    const height = 120; // adjusted height
+    const padding = 15;
 
-    const maxW = Math.max(...points.map(p => p.weight));
-    const minW = Math.min(...points.map(p => p.weight));
-    const maxM = Math.max(...points.map(p => p.month));
+    // Determine scales based on BOTH curves to ensure everything fits in view
+    const allPoints = [...points, ...prevPoints];
+    const allWeights = allPoints.map(p => p.weight);
+    const allMonths = allPoints.map(p => p.month);
+
+    const maxW = Math.max(...allWeights);
+    const minW = Math.min(...allWeights);
+    const maxM = Math.max(...allMonths) || 1; // Prevent division by zero
 
     const getX = (m: number) => (m / maxM) * (width - 2 * padding) + padding;
     const getY = (w: number) => height - padding - ((w - minW) / (maxW - minW)) * (height - 2 * padding);
 
-    const pathD = points.map((p, i) => 
-        (i === 0 ? 'M' : 'L') + ` ${getX(p.month)},${getY(p.weight)}`
-    ).join(' ');
+    const buildPath = (data: {month: number, weight: number}[]) => {
+        return data.map((p, i) => 
+            (i === 0 ? 'M' : 'L') + ` ${getX(p.month)},${getY(p.weight)}`
+        ).join(' ');
+    };
 
     return (
         <svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} className="overflow-visible">
-            {/* Grid Line */}
-            <line x1={padding} y1={height/2} x2={width-padding} y2={height/2} stroke="currentColor" strokeOpacity="0.1" strokeDasharray="4 4" />
+            <style>
+                {`
+                    @keyframes drawSlow {
+                        from { stroke-dashoffset: 1000; }
+                        to { stroke-dashoffset: 0; }
+                    }
+                    @keyframes fadeInDelay {
+                        from { opacity: 0; }
+                        to { opacity: 1; }
+                    }
+                    .path-old {
+                        opacity: 0;
+                        animation: fadeInDelay 1.5s ease-out forwards;
+                    }
+                    .path-new {
+                        stroke-dasharray: 1000;
+                        stroke-dashoffset: 1000;
+                        animation: drawSlow 3s ease-in-out 0.5s forwards;
+                    }
+                    .dot-pop {
+                        opacity: 0;
+                        transform-box: fill-box;
+                        transform-origin: center;
+                        animation: fadeInDelay 0.5s ease-out 3.5s forwards;
+                    }
+                `}
+            </style>
             
-            {/* Curve */}
-            <path d={pathD} fill="none" stroke="#FEC89A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Grid Lines */}
+            <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="currentColor" className="text-white/10" strokeWidth="1" />
+            <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="currentColor" className="text-white/10" strokeWidth="1" />
             
-            {/* End Dot */}
-            <circle cx={getX(points[points.length-1].month)} cy={getY(points[points.length-1].weight)} r="4" fill="#FEC89A" />
+            {/* Previous Curve (White/Gray, Dashed) */}
+            {prevPoints.length > 0 && (
+                <path 
+                    d={buildPath(prevPoints)} 
+                    fill="none" 
+                    stroke="currentColor" 
+                    className="text-white/30 path-old" 
+                    strokeWidth="2" 
+                    strokeDasharray="4 4" 
+                />
+            )}
+
+            {/* New Curve (Peach, Solid, Animated) */}
+            <path 
+                d={buildPath(points)} 
+                fill="none" 
+                stroke="#FEC89A" 
+                strokeWidth="3" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                className="path-new"
+            />
+            
+            {/* End Dot for New Curve */}
+            <circle 
+                cx={getX(points[points.length-1].month)} 
+                cy={getY(points[points.length-1].weight)} 
+                r="5" 
+                fill="#FEC89A" 
+                className="dot-pop"
+            />
         </svg>
     );
 };

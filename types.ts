@@ -36,7 +36,8 @@ export enum AppMode {
   LOG_MEAL = 'LOG_MEAL',
   FOOD = 'FOOD',
   PROGRESS = 'PROGRESS',
-  RECIPE_ASSISTANT = 'RECIPE_ASSISTANT'
+  RECIPE_ASSISTANT = 'RECIPE_ASSISTANT',
+  ONBOARDING = 'ONBOARDING'
 }
 
 export interface ChatMessage {
@@ -106,7 +107,7 @@ export interface FoodEntry {
 
 export type GoalType = 'weight_loss' | 'maintenance' | 'muscle_gain' | 'healthy_eating';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'high';
-export type Gender = 'male' | 'female' | 'other';
+export type Gender = 'male' | 'female' | 'other' | 'prefer_not_to_say';
 
 export interface UserProfile {
   age: number;
@@ -138,4 +139,70 @@ export interface PsychologyInsight {
   riskPatterns: string[];
   healthySwaps: string[];
   reflectionQuestion: string;
+}
+
+// --- Onboarding Types ---
+
+export interface PersonalDetails {
+  age: number;
+  gender: Gender;
+  activityLevel: ActivityLevel;
+  currentWeightKg: number;
+  heightCm: number;
+  targetWeightKg: number;
+}
+
+export interface BehavioralAnswers {
+  q1: number;
+  q2: number;
+  q3: number;
+  q4: number;
+  q5: number;
+}
+
+export type BehavioralProfileId = "proof_seeker" | "all_or_nothing" | "comfort_eater" | "curious_learner";
+
+export interface BehavioralProfile {
+  id: BehavioralProfileId;
+  title: string;    // Greek
+  description: string;  // Greek
+  nextSteps: string;    // Greek
+}
+
+export interface NutritionAnswers {
+  q1: number;
+  q2: number;
+  q3: number;
+  q4: number;
+  q5: number;
+}
+
+export type NutritionProfileId = "snacker" | "evening_eater" | "carb_lover" | "balanced_but_chaotic";
+
+export interface NutritionProfile {
+  id: NutritionProfileId;
+  title: string;   // Greek
+  description: string; // Greek
+}
+
+export interface GoalProjection {
+  initialGoalDate: string;  // ISO
+  finalGoalDate: string;    // ISO
+  weeksToGoalInitial: number;
+  weeksToGoalAdjusted: number;
+  appCurvePoints: { month: number; weight: number }[];
+  strictDietCurvePoints: { month: number; weight: number }[];
+}
+
+export interface OnboardingUser {
+  id: string;
+  personalDetails: PersonalDetails;
+  behavioralAnswers: BehavioralAnswers;
+  behavioralProfile: BehavioralProfile | null;
+  nutritionAnswers: NutritionAnswers;
+  nutritionProfile: NutritionProfile | null;
+  goalProjection: GoalProjection | null;
+  username: string;
+  email: string;
+  password: string;   // demo only
 }

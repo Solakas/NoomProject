@@ -1,6 +1,6 @@
 
-import React, { useState, useMemo } from 'react';
-import { AppMode, NutritionData, FoodEntry, UserProfile, Goal, WeightEntry, RecipeSuggestion } from './types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { AppMode, NutritionData, FoodEntry, UserProfile, Goal, WeightEntry, RecipeSuggestion, OnboardingUser } from './types';
 import { APP_DATA, DAILY_AFFIRMATION, DAILY_LESSON } from './constants';
 import { HomeView } from './components/HomeView';
 import { LiveSession } from './components/LiveSession';
@@ -13,9 +13,81 @@ import { ProgressView } from './components/ProgressView';
 import { FoodJournalView } from './components/FoodJournalView';
 import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
+import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
 import { Toaster } from 'react-hot-toast';
 
-// Initial Mock Data
+// Lesson Imports for Sequence Logic
+import { ERA1_FOUNDATIONS_COURSES } from './content/lessons/era1-foundations';
+import { ERA2_DAILY_LIFE_COURSES } from './content/lessons/era2-daily-life';
+import { ERA3_MIND_RELATIONSHIP_COURSES } from './content/lessons/era3-mindset';
+
+// --- CONSTANTS & HELPERS FOR PERSISTENCE ---
+
+const STORAGE_KEYS = {
+  PROFILE: 'noomProject.userProfile',
+  GOAL: 'noomProject.userGoal',
+  WEIGHT: 'noomProject.weightHistory',
+  FOOD: 'noomProject.foodHistory',
+  LESSON: 'noomProject.lessonState'
+};
+
+/**
+ * Safely loads state from localStorage.
+ * @param key The localStorage key.
+ * @param fallback The default value if nothing is stored or error occurs.
+ * @param dateFields Array of field names that need to be converted from string to Date objects.
+ */
+const loadState = <T,>(key: string, fallback: T, dateFields: string[] = []): T => {
+  try {
+    if (typeof window === 'undefined') return fallback;
+    const stored = localStorage.getItem(key);
+    if (!stored) return fallback;
+
+    const parsed = JSON.parse(stored);
+
+    // Handle Date conversion for arrays of objects
+    if (Array.isArray(parsed) && dateFields.length > 0) {
+      return parsed.map((item: any) => {
+        const newItem = { ...item };
+        dateFields.forEach(field => {
+          if (newItem[field]) {
+            newItem[field] = new Date(newItem[field]);
+          }
+        });
+        return newItem;
+      }) as unknown as T;
+    }
+
+    // Handle Date conversion for single objects is not strictly needed for current profile/goal/lesson structure
+    // but we do merge with fallback to ensure schema evolution (new fields in fallback are kept)
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+       return { ...fallback, ...parsed };
+    }
+
+    return parsed;
+  } catch (error) {
+    console.warn(`Failed to load state for key "${key}":`, error);
+    return fallback;
+  }
+};
+
+// TDEE Calculation Helper
+const calculateTDEE = (profile: UserProfile): number => {
+  let bmr = 10 * profile.startWeight + 6.25 * profile.height - 5 * profile.age;
+  if (profile.gender === 'male') bmr += 5;
+  else bmr -= 161; 
+
+  const multipliers: Record<string, number> = {
+    sedentary: 1.2,
+    light: 1.375,
+    moderate: 1.55,
+    high: 1.725
+  };
+
+  return Math.round(bmr * (multipliers[profile.activity] || 1.2));
+};
+
+// Initial Mock Data (Used ONLY if we strictly skip onboarding via code logic, normally Onboarding fills this)
 const INITIAL_PROFILE: UserProfile = {
   age: 30,
   height: 165,
@@ -32,30 +104,106 @@ const INITIAL_GOAL: Goal = {
 };
 
 const INITIAL_WEIGHT_HISTORY: WeightEntry[] = [
-  { id: '1', date: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), weight: 73.5 },
-  { id: '2', date: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), weight: 72.8 },
-  { id: '3', date: new Date(), weight: 72.4 },
+  // Empty initially for new users
+];
+
+// Flatten all lessons to create a linear sequence
+const ALL_LESSONS = [
+  ...ERA1_FOUNDATIONS_COURSES.flatMap(c => c.lessons),
+  ...ERA2_DAILY_LIFE_COURSES.flatMap(c => c.lessons),
+  ...ERA3_MIND_RELATIONSHIP_COURSES.flatMap(c => c.lessons)
 ];
 
 export default function App() {
-  const [mode, setMode] = useState<AppMode>(AppMode.HOME);
+  // --- INITIALIZATION & ONBOARDING CHECK ---
+  
+  // Check if we have a profile saved. If not, we start in ONBOARDING mode.
+  const hasSavedProfile = typeof window !== 'undefined' && !!localStorage.getItem(STORAGE_KEYS.PROFILE);
+  
+  const [mode, setMode] = useState<AppMode>(hasSavedProfile ? AppMode.HOME : AppMode.ONBOARDING);
+  
+  // 1. Lesson Progress
+  const [currentLessonId, setCurrentLessonId] = useState<string>(() => {
+     const saved = loadState<{ currentLessonId: string, completedLessonIds: string[] }>(
+         STORAGE_KEYS.LESSON, 
+         { currentLessonId: ALL_LESSONS[0].lessonId, completedLessonIds: [] }
+     );
+     const exists = ALL_LESSONS.find(l => l.lessonId === saved.currentLessonId);
+     return exists ? saved.currentLessonId : ALL_LESSONS[0].lessonId;
+  });
+
+  const [completedLessonIds, setCompletedLessonIds] = useState<string[]>(() => {
+    const saved = loadState<{ currentLessonId: string, completedLessonIds: string[] }>(
+        STORAGE_KEYS.LESSON, 
+        { currentLessonId: ALL_LESSONS[0].lessonId, completedLessonIds: [] }
+    );
+    return saved.completedLessonIds || [];
+  });
+
   const [targetLessonId, setTargetLessonId] = useState<string | null>(null);
   
-  // Global Date Selection
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  
-  // Data State
-  const [foodHistory, setFoodHistory] = useState<FoodEntry[]>([]);
+  // 2. Data State (Food History)
+  const [foodHistory, setFoodHistory] = useState<FoodEntry[]>(() => 
+    loadState<FoodEntry[]>(STORAGE_KEYS.FOOD, [], ['date'])
+  );
+
   const [editingEntry, setEditingEntry] = useState<FoodEntry | null>(null);
   
-  // User Profile & Progress State
-  const [userProfile, setUserProfile] = useState<UserProfile>(INITIAL_PROFILE);
-  const [userGoal, setUserGoal] = useState<Goal>(INITIAL_GOAL);
-  const [weightHistory, setWeightHistory] = useState<WeightEntry[]>(INITIAL_WEIGHT_HISTORY);
+  // 3. User Profile & Goal
+  const [userProfile, setUserProfile] = useState<UserProfile>(() => 
+    loadState<UserProfile>(STORAGE_KEYS.PROFILE, INITIAL_PROFILE)
+  );
 
-  // Derived Nutrition Data (Single source of truth)
+  const [userGoal, setUserGoal] = useState<Goal>(() => 
+    loadState<Goal>(STORAGE_KEYS.GOAL, INITIAL_GOAL)
+  );
+
+  // 4. Weight History
+  const [weightHistory, setWeightHistory] = useState<WeightEntry[]>(() => 
+    loadState<WeightEntry[]>(STORAGE_KEYS.WEIGHT, INITIAL_WEIGHT_HISTORY, ['date'])
+  );
+
+  // Global Date Selection
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+
+  // --- PERSISTENCE EFFECTS ---
+
+  // Save User Profile
+  useEffect(() => {
+    // Only save if we are NOT in onboarding mode (to avoid saving partial/mock data over real data during init)
+    if (mode !== AppMode.ONBOARDING) {
+       localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(userProfile));
+    }
+  }, [userProfile, mode]);
+
+  // Save User Goal
+  useEffect(() => {
+    if (mode !== AppMode.ONBOARDING) {
+       localStorage.setItem(STORAGE_KEYS.GOAL, JSON.stringify(userGoal));
+    }
+  }, [userGoal, mode]);
+
+  // Save Food History
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.FOOD, JSON.stringify(foodHistory));
+  }, [foodHistory]);
+
+  // Save Weight History
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.WEIGHT, JSON.stringify(weightHistory));
+  }, [weightHistory]);
+
+  // Save Lesson State
+  useEffect(() => {
+    const lessonState = { currentLessonId, completedLessonIds };
+    localStorage.setItem(STORAGE_KEYS.LESSON, JSON.stringify(lessonState));
+  }, [currentLessonId, completedLessonIds]);
+
+
+  // --- APP LOGIC ---
+
+  // Derived Nutrition Data
   const nutritionData = useMemo<NutritionData>(() => {
-    // Filter burned calories for the selected date only
     const dailyBurned = foodHistory
       .filter(entry => {
         const d = new Date(entry.date);
@@ -65,7 +213,6 @@ export default function App() {
       })
       .reduce((acc, entry) => acc + entry.totalCalories, 0);
     
-    // Calculate macros for the selected date
     const dailyProtein = foodHistory
       .filter(entry => new Date(entry.date).toDateString() === selectedDate.toDateString())
       .reduce((acc, entry) => acc + entry.totalMacros.protein, 0);
@@ -78,8 +225,12 @@ export default function App() {
       .filter(entry => new Date(entry.date).toDateString() === selectedDate.toDateString())
       .reduce((acc, entry) => acc + entry.totalMacros.fat, 0);
     
-    // Use userGoal target instead of static constant if available
     const dailyTarget = userGoal.targetCalories || APP_DATA.calories.target;
+
+    // Adjust macros dynamically based on calories (Simple split: 30% P / 40% C / 30% F)
+    const targetP = Math.round((dailyTarget * 0.30) / 4);
+    const targetC = Math.round((dailyTarget * 0.40) / 4);
+    const targetF = Math.round((dailyTarget * 0.30) / 9);
 
     return {
        calories: {
@@ -87,16 +238,57 @@ export default function App() {
          target: dailyTarget,
          burned: dailyBurned
        },
-       macros: APP_DATA.macros.map(m => {
-         if (m.name === 'Πρωτεΐνη') return { ...m, current: dailyProtein };
-         if (m.name === 'Υδατ/κες') return { ...m, current: dailyCarbs };
-         if (m.name === 'Λιπαρά') return { ...m, current: dailyFat };
-         return m;
-       })
+       macros: [
+         { name: 'Πρωτεΐνη', current: dailyProtein, target: targetP, color: 'teal' },
+         { name: 'Υδατ/κες', current: dailyCarbs, target: targetC, color: 'purple' },
+         { name: 'Λιπαρά', current: dailyFat, target: targetF, color: 'peach' },
+         { name: 'Φ. ίνες', current: 15, target: 25, color: 'green' }, // Mock fiber for now
+       ]
     };
   }, [foodHistory, userGoal, selectedDate]);
 
-  // Navigation Handlers
+  // --- HANDLERS ---
+
+  // Onboarding Completion Handler
+  const handleOnboardingComplete = (user: OnboardingUser) => {
+      // 1. Map Onboarding PersonalDetails -> App UserProfile
+      const newProfile: UserProfile = {
+          age: user.personalDetails.age,
+          height: user.personalDetails.heightCm,
+          gender: user.personalDetails.gender,
+          activity: user.personalDetails.activityLevel,
+          startWeight: user.personalDetails.currentWeightKg
+      };
+
+      // 2. Map Onboarding Data -> App Goal
+      // Calculate TDEE and subtract 500 for weight loss (standard deficit)
+      const tdee = calculateTDEE(newProfile);
+      // Adjust based on the goal projection logic (approx 0.5kg/week loss)
+      const targetCals = tdee - 500;
+
+      const newGoal: Goal = {
+          type: 'weight_loss',
+          targetWeight: user.personalDetails.targetWeightKg,
+          weeklyRate: -0.5,
+          targetCalories: Math.max(1200, Math.round(targetCals)) // Safety floor 1200
+      };
+
+      // 3. Initialize Weight History
+      const initialWeight: WeightEntry = {
+          id: Date.now().toString(),
+          date: new Date(),
+          weight: user.personalDetails.currentWeightKg
+      };
+
+      // 4. Update State
+      setUserProfile(newProfile);
+      setUserGoal(newGoal);
+      setWeightHistory([initialWeight]);
+      
+      // 5. Navigate Home
+      setMode(AppMode.HOME);
+  };
+
   const goHome = () => setMode(AppMode.HOME);
 
   const handleOpenLessonFromRoadmap = (lessonId: string) => {
@@ -104,7 +296,20 @@ export default function App() {
     setMode(AppMode.HOME);
   };
 
-  // Meal Logic
+  const handleLessonCompleted = (lessonId: string) => {
+    if (!completedLessonIds.includes(lessonId)) {
+      const newCompleted = [...completedLessonIds, lessonId];
+      setCompletedLessonIds(newCompleted);
+
+      if (lessonId === currentLessonId) {
+         const currentIndex = ALL_LESSONS.findIndex(l => l.lessonId === lessonId);
+         if (currentIndex !== -1 && currentIndex < ALL_LESSONS.length - 1) {
+             setCurrentLessonId(ALL_LESSONS[currentIndex + 1].lessonId);
+         }
+      }
+    }
+  };
+
   const handleStartLogMeal = () => {
     setEditingEntry(null);
     setMode(AppMode.LOG_MEAL);
@@ -117,10 +322,8 @@ export default function App() {
 
   const handleSaveMeal = (entry: FoodEntry) => {
     if (editingEntry) {
-      // Update existing
       setFoodHistory(prev => prev.map(item => item.id === entry.id ? entry : item));
     } else {
-      // Create new
       setFoodHistory(prev => [entry, ...prev]);
     }
     setMode(AppMode.FOOD);
@@ -130,13 +333,11 @@ export default function App() {
      setMode(AppMode.FOOD);
   };
   
-  // Recipe Logic
   const handleLogRecipe = (recipe: RecipeSuggestion) => {
-     // Convert recipe to a FoodEntry
      const newEntry: FoodEntry = {
          id: Date.now().toString(),
-         date: new Date(), // Default to now, will be overridden in LogMealView if targetDate is used
-         mealType: 'lunch', // Default, user can change
+         date: new Date(),
+         mealType: 'lunch',
          mealLabel: 'ΜΕΣΗΜΕΡΙΑΝΟ',
          description: `Συνταγή: ${recipe.title}`,
          totalCalories: recipe.caloriesPerServing,
@@ -152,12 +353,10 @@ export default function App() {
              }
          ]
      };
-     
      setEditingEntry(newEntry);
      setMode(AppMode.LOG_MEAL);
   };
 
-  // Progress Handlers
   const handleUpdateProfile = (profile: UserProfile) => {
     setUserProfile(profile);
   };
@@ -170,11 +369,23 @@ export default function App() {
     setWeightHistory(prev => [...prev, entry].sort((a, b) => a.date.getTime() - b.date.getTime()));
   };
 
+  // --- RENDER ---
+
+  // 1. Onboarding Mode
+  if (mode === AppMode.ONBOARDING) {
+      return (
+          <>
+            <Toaster position="top-center" />
+            <OnboardingWizard onOnboardingComplete={handleOnboardingComplete} />
+          </>
+      );
+  }
+
+  // 2. Main App Modes
   return (
     <div className="relative min-h-screen bg-surface-light dark:bg-surface-dark overflow-hidden flex flex-col font-sans text-slate-800 dark:text-slate-100">
       <Toaster position="top-center" />
       
-      {/* Global Header - Show on Home only. Progress & Journal have their own styled headers. */}
       {(mode === AppMode.HOME) && <Header />}
 
       <main className="flex-1 overflow-y-auto pb-24 relative">
@@ -185,11 +396,14 @@ export default function App() {
             lesson={DAILY_LESSON}
             onOpenRoadmap={() => setMode(AppMode.ROADMAP)}
             onLogMeal={() => {
-                setSelectedDate(new Date()); // Default to today when logging from home
+                setSelectedDate(new Date());
                 handleStartLogMeal();
             }}
             onOpenRecipeAssistant={() => setMode(AppMode.RECIPE_ASSISTANT)}
             targetLessonId={targetLessonId}
+            currentLessonId={currentLessonId}
+            completedLessonIds={completedLessonIds}
+            onLessonCompleted={handleLessonCompleted}
           />
         )}
         
@@ -214,6 +428,8 @@ export default function App() {
           <RoadmapView 
             onBack={goHome} 
             onOpenLesson={handleOpenLessonFromRoadmap}
+            currentLessonId={currentLessonId}
+            completedLessonIds={completedLessonIds}
           />
         )}
 
@@ -259,7 +475,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Bottom Nav */}
       {(mode === AppMode.HOME || mode === AppMode.FOOD || mode === AppMode.PROGRESS || mode === AppMode.ROADMAP) && (
         <BottomNav 
           activeMode={mode}

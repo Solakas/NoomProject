@@ -19,16 +19,23 @@ interface HomeViewProps {
   onLogMeal: () => void;
   onOpenRecipeAssistant: () => void;
   targetLessonId: string | null;
+  currentLessonId: string;
+  completedLessonIds: string[];
+  onLessonCompleted: (lessonId: string) => void;
 }
 
-export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, onOpenRoadmap, onLogMeal, onOpenRecipeAssistant, targetLessonId }) => {
+export const HomeView: React.FC<HomeViewProps> = ({ 
+  data, affirmation, lesson, 
+  onOpenRoadmap, onLogMeal, onOpenRecipeAssistant, 
+  targetLessonId, currentLessonId, completedLessonIds, onLessonCompleted 
+}) => {
   const [isPlaying, setIsPlaying] = useState(false);
   
   // Lesson Player State
   const [isLessonOpen, setIsLessonOpen] = useState(false);
   const [activeLesson, setActiveLesson] = useState<ContentLesson | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [lessonProgress, setLessonProgress] = useState(lesson.progress);
+  const [lessonProgress, setLessonProgress] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
 
   // Interaction State
@@ -46,27 +53,29 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
       return undefined;
   };
 
-  // Initialize lesson content
+  // Initialize lesson content based on props
   useEffect(() => {
-    if (targetLessonId) {
-        // If Deep linked from Roadmap
-        const target = findLessonById(targetLessonId);
+    // Priority: targetLessonId (deep link) -> currentLessonId (progress)
+    const idToLoad = targetLessonId || currentLessonId;
+    
+    if (idToLoad) {
+        const target = findLessonById(idToLoad);
         if (target) {
             setActiveLesson(target);
-            setIsLessonOpen(true);
-            setCurrentStepIndex(0);
-            // For reset state: No lessons are considered "previously completed" in the past
-            // since we are starting at Lesson 1.
-            setIsCompleted(false);
-        }
-    } else {
-        // Default daily lesson (Lesson 1)
-        const foundLesson = COURSE_ENERGY_BASICS.lessons.find(l => l.lessonId === 'energy-01-calories-basics');
-        if (foundLesson) {
-            setActiveLesson(foundLesson);
+            
+            // Check if this specific lesson is already completed
+            const isAlreadyDone = completedLessonIds.includes(target.lessonId);
+            setIsCompleted(isAlreadyDone);
+            setLessonProgress(isAlreadyDone ? 100 : 0);
+
+            // If it was explicitly requested via Roadmap, open the modal
+            if (targetLessonId) {
+                setIsLessonOpen(true);
+                setCurrentStepIndex(0);
+            }
         }
     }
-  }, [targetLessonId]);
+  }, [targetLessonId, currentLessonId, completedLessonIds]);
 
   const handlePlayAffirmation = async () => {
     if (isPlaying) return;
@@ -74,7 +83,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
     try {
       const audioBufferData = await GeminiService.generateSpeech(affirmation.text);
       const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      // AudioUtils.decodeAudioData now handles both Native decoding and raw PCM fallback
       const buffer = await AudioUtils.decodeAudioData(audioBufferData, ctx, 24000);
       
       const source = ctx.createBufferSource();
@@ -93,10 +101,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
   const handleStartLesson = () => {
     if (!activeLesson) return;
     setIsLessonOpen(true);
-    // Reset state if starting over, or keep if we want resume functionality (resetting for demo)
-    if (isCompleted) {
-       setCurrentStepIndex(0);
-       setIsCompleted(false);
+    setCurrentStepIndex(0);
+    // If it's already completed, we just review it
+    if (completedLessonIds.includes(activeLesson.lessonId)) {
+        setIsCompleted(true);
+    } else {
+        setIsCompleted(false);
     }
   };
 
@@ -113,10 +123,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
     const nextIndex = currentStepIndex + 1;
     const totalSteps = activeLesson.steps.length;
     
-    // Calculate precise progress for home card updates
+    // Calculate precise progress for home card updates (only if not already 100)
     const newProgress = Math.round((nextIndex / totalSteps) * 100);
-    
-    if (newProgress > lessonProgress) {
+    if (!isCompleted && newProgress > lessonProgress) {
        setLessonProgress(newProgress);
     }
 
@@ -128,9 +137,15 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
       setReflectionText('');
     } else {
       // Complete
-      setIsCompleted(true);
-      setLessonProgress(100);
-      toast.success("Lesson Completed!");
+      if (!isCompleted) {
+        setIsCompleted(true);
+        setLessonProgress(100);
+        toast.success("Lesson Completed!");
+        onLessonCompleted(activeLesson.lessonId);
+      } else {
+        // Just close if reviewing
+        handleCloseLesson();
+      }
     }
   };
 
@@ -307,7 +322,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
         </div>
       </section>
 
-      {/* Recipe Assistant Card (NEW) */}
+      {/* Recipe Assistant Card */}
       <section className="rounded-3xl bg-orange-50 dark:bg-orange-900/20 border border-orange-100 dark:border-orange-900/30 p-6 relative overflow-hidden group hover:shadow-md transition-all duration-300 cursor-pointer" onClick={onOpenRecipeAssistant}>
           <div className="relative z-10 flex items-center justify-between">
               <div className="max-w-[70%]">
@@ -374,10 +389,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
          </button>
       </section>
 
-      {/* Daily Lesson */}
+      {/* Daily Lesson Card */}
       <section className="flex flex-col gap-3 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md transition-all">
         <div className="flex justify-between items-start">
-             <p className="text-xs font-bold uppercase tracking-wide text-green-600 dark:text-green-400">{lesson.season}</p>
+             <p className="text-xs font-bold uppercase tracking-wide text-green-600 dark:text-green-400">
+                {lesson.season}
+             </p>
              {lessonProgress === 100 ? (
                  <span className="px-2 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 text-[10px] font-bold uppercase rounded-full animate-in zoom-in">Completed</span>
              ) : (
@@ -387,8 +404,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
              )}
         </div>
         <div>
-          <h4 className="text-lg font-bold text-slate-900 dark:text-white">{lesson.title}</h4>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{activeLesson?.title || "Lesson Loading..."}</p>
+          <h4 className="text-lg font-bold text-slate-900 dark:text-white line-clamp-2">
+            {activeLesson ? activeLesson.title : "Lesson Loading..."}
+          </h4>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+            {activeLesson ? activeLesson.subtitle : ""}
+          </p>
         </div>
         <div className="flex flex-col gap-2 mt-1">
           <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -484,7 +505,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, affirmation, lesson, o
 
             {/* Content Area */}
             <div className="flex-1 overflow-y-auto p-6 pb-24">
-                {isCompleted ? (
+                {isCompleted && currentStepIndex === activeLesson.steps.length - 1 ? (
                    <div className="flex flex-col items-center justify-center h-full text-center space-y-6 animate-in zoom-in-95 duration-500">
                       <div className="size-24 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400 mb-4 ring-4 ring-green-50 dark:ring-green-900/10 animate-in bounce-in duration-700">
                          <CheckCircle2 className="size-12" />

@@ -9,9 +9,13 @@ import { Lesson as ContentLesson } from '../content/lessons/types';
 interface RoadmapViewProps {
   onBack: () => void;
   onOpenLesson: (lessonId: string) => void;
+  currentLessonId: string;
+  completedLessonIds: string[];
 }
 
-export const RoadmapView: React.FC<RoadmapViewProps> = ({ onBack, onOpenLesson }) => {
+export const RoadmapView: React.FC<RoadmapViewProps> = ({ 
+  onBack, onOpenLesson, currentLessonId, completedLessonIds 
+}) => {
   const [nudgeModalLessonId, setNudgeModalLessonId] = useState<string | null>(null);
   const [activeEraId, setActiveEraId] = useState<'era1' | 'era2' | 'era3'>('era1');
 
@@ -36,7 +40,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ onBack, onOpenLesson }
     }
   ];
 
-  // Flatten all lessons from all Eras to create a continuous journey for progress calculation
+  // Flatten all lessons from all Eras to create a continuous journey
   const allLessons = useMemo(() => {
     return [
         ...ERA1_FOUNDATIONS_COURSES.flatMap(course => course.lessons),
@@ -45,45 +49,30 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ onBack, onOpenLesson }
     ];
   }, []);
 
-  // Mock Progress: Reset to start (Lesson 1) or use local storage in real app
-  // For demo purposes, let's assume the user is at the start of Era 1
-  const currentLessonId = 'energy-01-calories-basics'; 
-  const currentIndex = allLessons.findIndex(l => l.lessonId === currentLessonId);
-  
   // Determine unlocked Eras
-  const era1LessonCount = ERA1_FOUNDATIONS_COURSES.flatMap(c => c.lessons).length;
-  const era2LessonCount = ERA2_DAILY_LIFE_COURSES.flatMap(c => c.lessons).length;
-  
-  // Era 2 unlocks after Era 1 is done
-  const isEra2Unlocked = currentIndex >= era1LessonCount; 
-  // Era 3 unlocks after Era 2 is done (total index > era1 + era2)
-  const isEra3Unlocked = currentIndex >= (era1LessonCount + era2LessonCount);
+  const era1Lessons = ERA1_FOUNDATIONS_COURSES.flatMap(c => c.lessons);
+  const era2Lessons = ERA2_DAILY_LIFE_COURSES.flatMap(c => c.lessons);
 
-  const completedCount = currentIndex; 
+  // Era 2 unlocks if all Era 1 lessons are completed
+  const isEra2Unlocked = era1Lessons.every(l => completedLessonIds.includes(l.lessonId));
+  // Era 3 unlocks if all Era 1 AND Era 2 lessons are completed
+  const isEra3Unlocked = isEra2Unlocked && era2Lessons.every(l => completedLessonIds.includes(l.lessonId));
+
+  // Progress calculations
   const totalCount = allLessons.length;
+  const completedCount = completedLessonIds.length;
   const totalMinutes = allLessons.reduce((acc, l) => acc + l.estimatedMinutes, 0);
   const progressPercent = Math.round((completedCount / totalCount) * 100);
 
-  const handleLessonClick = (lesson: ContentLesson, globalIndex: number) => {
-    if (globalIndex < currentIndex) {
-      // Completed: Review
-      onOpenLesson(lesson.lessonId);
-    } else if (globalIndex === currentIndex) {
-      // Today: Start/Continue
+  const handleLessonClick = (lesson: ContentLesson, isLockedEra: boolean, isFuture: boolean) => {
+    if (isLockedEra) return; // Hard lock for future eras
+
+    // Allow opening completed or current lessons immediately
+    if (completedLessonIds.includes(lesson.lessonId) || lesson.lessonId === currentLessonId) {
       onOpenLesson(lesson.lessonId);
     } else {
-       // Future lessons logic
-       if (globalIndex > currentIndex) {
-           // Check locking
-           const isLessonInEra2 = globalIndex >= era1LessonCount && globalIndex < (era1LessonCount + era2LessonCount);
-           const isLessonInEra3 = globalIndex >= (era1LessonCount + era2LessonCount);
-
-           if (isLessonInEra2 && !isEra2Unlocked) return;
-           if (isLessonInEra3 && !isEra3Unlocked) return;
-           
-           // Otherwise just a nudge for future lesson in current era
-           setNudgeModalLessonId(lesson.lessonId);
-       }
+       // Future lessons in current/unlocked era show nudge
+       setNudgeModalLessonId(lesson.lessonId);
     }
   };
 
@@ -95,46 +84,45 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ onBack, onOpenLesson }
   };
 
   // Helper to render a single lesson node
-  const renderLessonItem = (lesson: ContentLesson, globalIndex: number) => {
-      const isCompleted = globalIndex < currentIndex;
-      const isCurrent = globalIndex === currentIndex;
-      const isUpcoming = globalIndex > currentIndex;
+  const renderLessonItem = (lesson: ContentLesson, eraId: string) => {
+      const isCompleted = completedLessonIds.includes(lesson.lessonId);
+      const isCurrent = lesson.lessonId === currentLessonId;
+      const isFuture = !isCompleted && !isCurrent;
       
-      // Specific check for Era locking
-      const isLessonInEra2 = globalIndex >= era1LessonCount && globalIndex < (era1LessonCount + era2LessonCount);
-      const isLessonInEra3 = globalIndex >= (era1LessonCount + era2LessonCount);
-      
-      const isLockedEra = (isLessonInEra2 && !isEra2Unlocked) || (isLessonInEra3 && !isEra3Unlocked);
+      const isLockedEra = (eraId === 'era2' && !isEra2Unlocked) || (eraId === 'era3' && !isEra3Unlocked);
+
+      // Visual state: Locked if in a locked era
+      const isVisuallyLocked = isLockedEra;
 
       return (
-        <div key={lesson.lessonId} className={`relative flex items-start group mb-8 last:mb-0 ${isLockedEra ? 'opacity-60 grayscale' : ''}`}>
+        <div key={lesson.lessonId} className={`relative flex items-start group mb-8 last:mb-0 ${isVisuallyLocked ? 'opacity-60 grayscale' : ''}`}>
             {/* Node Marker */}
             <div className={`absolute left-[9px] z-10 flex size-8 items-center justify-center rounded-full border-4 transition-colors
                 ${isCompleted ? 'bg-green-500 border-green-100 dark:border-green-900 text-white' : ''}
                 ${isCurrent ? 'bg-peach border-peach-light dark:border-peach-dark/30 text-slate-900 animate-pulse ring-4 ring-peach/20' : ''}
-                ${isUpcoming ? 'bg-surface-light dark:bg-surface-dark border-slate-300 dark:border-slate-600' : ''}
+                ${isFuture ? 'bg-surface-light dark:bg-surface-dark border-slate-300 dark:border-slate-600' : ''}
             `}>
                 {isCompleted && <Check className="size-4" strokeWidth={3} />}
                 {isCurrent && <Play className="size-3 fill-current ml-0.5" />}
-                {isUpcoming && (isLockedEra ? <Lock className="size-3 text-slate-400" /> : <div className="size-2 rounded-full bg-slate-300 dark:bg-slate-600" />)}
+                {isFuture && (isVisuallyLocked ? <Lock className="size-3 text-slate-400" /> : <div className="size-2 rounded-full bg-slate-300 dark:bg-slate-600" />)}
             </div>
 
             {/* Card */}
             <div 
-                onClick={() => !isLockedEra && handleLessonClick(lesson, globalIndex)}
+                onClick={() => handleLessonClick(lesson, isVisuallyLocked, isFuture)}
                 className={`ml-14 w-full rounded-2xl p-4 border transition-all 
-                ${!isLockedEra ? 'cursor-pointer active:scale-[0.98]' : 'cursor-not-allowed'}
+                ${!isVisuallyLocked ? 'cursor-pointer active:scale-[0.98]' : 'cursor-not-allowed'}
                 ${isCompleted ? 'bg-green-50/50 dark:bg-green-900/10 border-green-100 dark:border-green-900/30' : ''}
                 ${isCurrent ? 'bg-white dark:bg-slate-800 border-peach shadow-lg shadow-peach/10' : ''}
-                ${isUpcoming ? 'bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800 opacity-80 hover:opacity-100' : ''}
+                ${isFuture ? 'bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800 opacity-80 hover:opacity-100' : ''}
             `}>
                 <div className="flex items-start justify-between mb-2">
                     <span className={`text-[10px] uppercase font-bold tracking-wide
                         ${isCompleted ? 'text-green-600 dark:text-green-400' : ''}
                         ${isCurrent ? 'text-peach-dark' : ''}
-                        ${isUpcoming ? 'text-slate-400' : ''}
+                        ${isFuture ? 'text-slate-400' : ''}
                     `}>
-                        {isCompleted ? 'Ολοκληρωμένο' : isCurrent ? 'Σημερινό μάθημα' : (isLockedEra ? 'Κλειδωμένο' : 'Επόμενο')}
+                        {isCompleted ? 'Ολοκληρωμένο' : isCurrent ? 'Σημερινό μάθημα' : (isVisuallyLocked ? 'Κλειδωμένο' : 'Επόμενο')}
                     </span>
                     <div className="flex items-center gap-1 text-xs text-slate-400">
                         <Clock className="size-3" />
@@ -142,7 +130,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ onBack, onOpenLesson }
                     </div>
                 </div>
                 
-                <h3 className={`font-bold text-base mb-1 ${isUpcoming ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'}`}>
+                <h3 className={`font-bold text-base mb-1 ${isFuture ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'}`}>
                     {lesson.title}
                 </h3>
                 <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2 mb-4">
@@ -160,7 +148,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ onBack, onOpenLesson }
                     </button>
                 ) : (
                     <div className="flex items-center gap-1 text-xs font-medium text-slate-400">
-                        <Lock className="size-3" /> {isLockedEra ? 'Ολοκλήρωσε την προηγούμενη Εποχή' : 'Προτείνεται να περιμένει'}
+                        <Lock className="size-3" /> {isVisuallyLocked ? 'Ολοκλήρωσε την προηγούμενη Εποχή' : 'Προτείνεται να περιμένει'}
                     </div>
                 )}
             </div>
@@ -242,15 +230,8 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ onBack, onOpenLesson }
                     
                     {/* Lessons in this Era */}
                     <div className="space-y-8">
-                        {era.courses.flatMap(c => c.lessons).map((lesson, localIndex) => {
-                            // Calculate global index for correct status rendering
-                            let globalIndex = localIndex;
-                            if (era.id === 'era2') {
-                                globalIndex += era1LessonCount;
-                            } else if (era.id === 'era3') {
-                                globalIndex += (era1LessonCount + era2LessonCount);
-                            }
-                            return renderLessonItem(lesson, globalIndex);
+                        {era.courses.flatMap(c => c.lessons).map((lesson) => {
+                            return renderLessonItem(lesson, era.id);
                         })}
                     </div>
 
@@ -267,9 +248,9 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ onBack, onOpenLesson }
 
       {/* Sticky Footer CTA */}
       <div className="border-t border-slate-100 dark:border-slate-800 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-lg p-4 pb-8">
-          {currentIndex < totalCount ? (
+          {currentLessonId ? (
              <button 
-               onClick={() => onOpenLesson(allLessons[currentIndex].lessonId)}
+               onClick={() => onOpenLesson(currentLessonId)}
                className="w-full flex items-center justify-between p-4 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xl hover:scale-[1.02] transition-transform"
              >
                 <div className="flex flex-col items-start">
